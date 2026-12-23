@@ -10,6 +10,7 @@ public sealed class MixerEngine
     private readonly IReadOnlyList<IDeviceExtras> _extras;
     private readonly IReadOnlySet<string> _companions;
     private readonly CorrectionLimiter _limiter;
+    private readonly MicMuteFollower _micMute = new();
     private readonly StuckAppDetector _stuckApps;
 
     public MixerEngine(IAudioSystem audio, MixerSettings settings, IEnumerable<IDeviceExtras>? extras = null, TimeProvider? time = null)
@@ -45,6 +46,8 @@ public sealed class MixerEngine
         var targets = TargetSelector.Select(Settings, available);
         Settings = StartingLevels.Initialize(Settings, snapshot with { Sessions = managed }, targets);
 
+        Settings = _micMute.Follow(Settings, snapshot.Devices.FirstOrDefault(d => d.Id == targets[ChannelId.Mic]));
+
         MovedSound = false;
         foreach (var correction in CorrectionPlanner.Plan(snapshot, managed, Settings, targets, DeviceAvailability.ActiveDial(extras)))
         {
@@ -52,7 +55,9 @@ public sealed class MixerEngine
         }
 
         var apps = AppSessions.ByApp(managed);
-        var stuck = _stuckApps.Update(apps, Settings, targets);
+
+        // Without routing, no app can be moved and a restart wouldn't help.
+        var stuck = snapshot.ProcessDevices is null ? new HashSet<string>() : _stuckApps.Update(apps, Settings, targets);
         return MixerViewBuilder.Build(Settings, available, targets, extras, apps, stuck, snapshot.ProcessDevices is not null);
     }
 

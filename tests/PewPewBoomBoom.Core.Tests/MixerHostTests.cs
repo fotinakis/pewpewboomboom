@@ -85,6 +85,69 @@ public sealed class MixerHostTests : IDisposable
     }
 
     [Fact]
+    public void Waits_for_a_settings_file_that_is_locked()
+    {
+        _store.Failures = 2;
+        _host.Start();
+        Next();
+        Assert.Equal(2, _errors.Count);
+    }
+
+    [Fact]
+    public void Saves_again_after_a_failed_save()
+    {
+        _host.Start();
+        Next();
+        _host.Post(e =>
+        {
+            _store.Failures = 1;
+            e.Edit(s => SettingsEditor.SetVolume(s, ChannelId.Game, 0.25));
+        });
+        Assert.True(_errors.TryTake(out _, TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => _store.Saved?[ChannelId.Game].Volume == 0.25, TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
+    public void Saves_on_exit_even_if_the_first_try_fails()
+    {
+        _host.Start();
+        Next();
+        _host.Post(e =>
+        {
+            _store.Failures = 2;
+            e.Edit(s => SettingsEditor.SetVolume(s, ChannelId.Game, 0.25));
+        });
+        _host.Dispose();
+        Assert.Equal(0.25, _store.Saved![ChannelId.Game].Volume);
+    }
+
+    [Fact]
+    public void Sound_waits_for_the_first_answer_about_a_headset()
+    {
+        var headset = Guid.NewGuid();
+        var ready = new TaskCompletionSource();
+        var extras = new FakeExtras { Ready = ready.Task };
+        _audio.AddDevice("headphones", kind: DeviceKind.Headphones, container: headset);
+        using var host = new MixerHost(() => _audio, _store, [extras]);
+        host.ViewChanged += _views.Add;
+        host.Start();
+        Assert.False(_views.TryTake(out _, 200));
+        extras.Set(new DeviceExtraState(headset, false, null));
+        ready.SetResult();
+        Next();
+        Assert.DoesNotContain("default headphones", _audio.Log);
+    }
+
+    [Fact]
+    public void A_silent_add_on_does_not_stop_the_mixer()
+    {
+        using var host = new MixerHost(() => _audio, _store, [new FakeExtras { Ready = new TaskCompletionSource().Task }]);
+        host.ViewChanged += _views.Add;
+        host.Start();
+        Next();
+    }
+
+    [Fact]
     public void Ignores_actions_after_it_stops()
     {
         _host.Start();

@@ -14,7 +14,9 @@ public sealed class MixerHost : IDisposable
     private static readonly TimeSpan FollowUpDuration = TimeSpan.FromMilliseconds(800);
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan ReadyTimeout = TimeSpan.FromSeconds(1.5);
     private const int FailuresBeforeReopening = 3;
+    private const int SaveAttemptsOnExit = 5;
 
     private readonly Func<IAudioSystem> _createAudio;
     private readonly ISettingsStore _store;
@@ -82,13 +84,20 @@ public sealed class MixerHost : IDisposable
 
     private void Run()
     {
-        var saved = _store.Load();
+        if (Load() is not { } saved)
+        {
+            return;
+        }
+
         var settings = saved;
         foreach (var extra in _extras)
         {
             extra.Changed += Wake;
             extra.Start();
         }
+
+        // Without this, sound would go to a headset that is off until it says so.
+        Task.WhenAll(_extras.Select(e => e.Ready)).Wait(ReadyTimeout);
 
         while (!_work.IsCompleted)
         {
@@ -177,9 +186,15 @@ public sealed class MixerHost : IDisposable
 
             if (!ReferenceEquals(engine.Settings, saved) && (unsaved.Elapsed >= SaveDelay || _work.IsCompleted))
             {
-                saved = engine.Settings;
-                Save(saved);
-                unsaved.Reset();
+                if (Save(engine.Settings, _work.IsCompleted ? SaveAttemptsOnExit : 1))
+                {
+                    saved = engine.Settings;
+                    unsaved.Reset();
+                }
+                else
+                {
+                    unsaved.Restart();
+                }
             }
 
             if (_work.IsCompleted)
@@ -189,15 +204,49 @@ public sealed class MixerHost : IDisposable
         }
     }
 
-    private void Save(MixerSettings settings)
+    /// <summary>
+    /// Waits for a file that can't be read, such as one a backup program has open. Starting without it would replace
+    /// the user's choices.
+    /// </summary>
+    /// <returns>Null when the host stops first.</returns>
+    private MixerSettings? Load()
     {
-        try
+        do
         {
-            _store.Save(settings);
+            try
+            {
+                return _store.Load();
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                Failed?.Invoke(exception);
+                Thread.Sleep(RetryInterval);
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        while (!_work.IsAddingCompleted);
+
+        return null;
+    }
+
+    private bool Save(MixerSettings settings, int attempts)
+    {
+        for (var attempt = 1; ; attempt++)
         {
-            Failed?.Invoke(exception);
+            try
+            {
+                _store.Save(settings);
+                return true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Failed?.Invoke(exception);
+                if (attempt >= attempts)
+                {
+                    return false;
+                }
+
+                Thread.Sleep(RetryInterval);
+            }
         }
     }
 

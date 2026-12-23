@@ -135,4 +135,46 @@ public class MixerEngineTests
         _audio.RoutingAvailable = false;
         Assert.False(_engine.Reconcile().RoutingAvailable);
     }
+
+    [Fact]
+    public void A_mic_muted_outside_the_mixer_stays_muted_and_shows_it()
+    {
+        _audio.Change("headset mic", d => d with { IsMuted = true });
+        var view = _engine.Reconcile();
+        _engine.Reconcile();
+        Assert.True(view.Channels.Single(c => c.Id == ChannelId.Mic).IsMuted);
+        Assert.True(_audio.Devices.Single(d => d.Id == "headset mic").IsMuted);
+
+        _engine.Edit(s => SettingsEditor.SetMuted(s, ChannelId.Mic, false));
+        Assert.False(_engine.Reconcile().Channels.Single(c => c.Id == ChannelId.Mic).IsMuted);
+        Assert.False(_audio.Devices.Single(d => d.Id == "headset mic").IsMuted);
+    }
+
+    [Fact]
+    public void Turning_a_mic_back_on_unmutes_it()
+    {
+        MixerSettings All(MixerSettings s, bool on) => SettingsEditor.SetDeviceEnabled(SettingsEditor.SetDeviceEnabled(s, ChannelId.Mic, "webcam", on), ChannelId.Mic, "headset mic", on);
+        _engine.Edit(s => All(s, false));
+        _engine.Reconcile();
+        Assert.True(_audio.Devices.Single(d => d.Id == "headset mic").IsMuted);
+        _engine.Edit(s => All(s, true));
+        _engine.Reconcile();
+        Assert.False(_audio.Devices.Single(d => d.Id == "headset mic").IsMuted);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Restart_is_suggested_only_when_apps_can_be_moved(bool routing)
+    {
+        _engine.Edit(s => SettingsEditor.SetDeviceEnabled(s, ChannelId.Game, "headphones", false));
+        _engine.Reconcile();
+        _audio.RoutingAvailable = routing;
+        void Stay() => _audio.Sessions[0] = _audio.Sessions[0] with { DeviceId = "headphones" };
+        Stay();
+        _engine.Reconcile();
+        _time.Advance(6);
+        Stay();
+        Assert.Equal(routing, _engine.Reconcile().Channels.Single(c => c.Id == ChannelId.Game).Apps.Single().NeedsRestart);
+    }
 }

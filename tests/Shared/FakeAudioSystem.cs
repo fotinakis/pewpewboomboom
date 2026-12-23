@@ -1,3 +1,4 @@
+using System.IO;
 using PewPewBoomBoom.Core;
 
 namespace PewPewBoomBoom.Tests;
@@ -110,6 +111,8 @@ internal sealed class FakeExtras : IDeviceExtras
 
     public IReadOnlyCollection<string> CompanionProcesses { get; init; } = [];
 
+    public Task Ready { get; init; } = Task.CompletedTask;
+
     public bool IsStarted { get; private set; }
 
     public void Set(params DeviceExtraState[] states)
@@ -127,11 +130,31 @@ internal sealed class FakeExtras : IDeviceExtras
 
 internal sealed class MemoryStore(MixerSettings? settings = null) : ISettingsStore
 {
+    /// <summary>How many of the next loads or saves fail, as with a file another program has open.</summary>
+    public int Failures { get; set; }
+
     public MixerSettings? Saved { get; private set; }
 
-    public MixerSettings Load() => settings ?? new MixerSettings();
+    public MixerSettings Load()
+    {
+        ThrowIfLocked();
+        return settings ?? new MixerSettings();
+    }
 
-    public void Save(MixerSettings settings) => Saved = settings;
+    public void Save(MixerSettings settings)
+    {
+        ThrowIfLocked();
+        Saved = settings;
+    }
+
+    private void ThrowIfLocked()
+    {
+        if (Failures > 0)
+        {
+            Failures--;
+            throw new IOException("Locked.");
+        }
+    }
 }
 
 internal sealed class ManualTime : TimeProvider

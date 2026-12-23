@@ -17,6 +17,11 @@ public interface IDeviceExtras : IDisposable
     /// </summary>
     IReadOnlyCollection<string> CompanionProcesses { get; }
 
+    /// <summary>
+    /// Completes when <see cref="States"/> holds the first answer, or when there is nothing to wait for.
+    /// </summary>
+    Task Ready { get; }
+
     void Start();
 }
 

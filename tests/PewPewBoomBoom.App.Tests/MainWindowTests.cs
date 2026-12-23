@@ -188,4 +188,20 @@ public class MainWindowTests
         window.Show();
         Assert.True(window.IsVisible);
     });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_app_menu_offers_Aux_only_while_it_is_shown(bool showAux) => WithWindow(
+        (window, _) =>
+        {
+            var chip = Find<Grid>(window).First(g => g.Name == "Chip");
+            chip.ContextMenu!.PlacementTarget = chip;
+            chip.ContextMenu.IsOpen = true;
+            Sta.Settle();
+            string[] expected = showAux ? ["Master", "Game", "Chat", "Aux"] : ["Master", "Game", "Chat"];
+            Assert.Equal(expected, chip.ContextMenu.Items.Cast<MenuItem>().Where(i => i.IsVisible).Select(i => i.Header));
+            chip.ContextMenu.IsOpen = false;
+        },
+        prepare: rig => rig.Show(null, showAux, true, Sample(headset: true)));
 }

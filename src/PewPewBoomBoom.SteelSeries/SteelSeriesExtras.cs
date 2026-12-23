@@ -14,6 +14,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? pollI
     private readonly TimeSpan _pollInterval = pollInterval ?? TimeSpan.FromMilliseconds(100);
     private readonly CancellationTokenSource _stop = new();
     private volatile IReadOnlyList<DeviceExtraState> _states = [];
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task? _loop;
 
     public event Action? Changed;
@@ -21,6 +22,8 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? pollI
     public IReadOnlyList<DeviceExtraState> States => _states;
 
     public IReadOnlyCollection<string> CompanionProcesses { get; } = ["steelseriessonar.exe"];
+
+    public Task Ready => _ready.Task;
 
     public void Start() => _loop ??= Task.Run(() => RunAsync(_stop.Token));
 
@@ -40,17 +43,22 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? pollI
             try
             {
                 using var port = finder.Open();
-                if (port is not null)
+                if (port is null)
+                {
+                    Publish(null);
+                }
+                else
                 {
                     await PollAsync(port, stop).ConfigureAwait(false);
                 }
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException)
+            catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                // Unplugged, or busy. Look again shortly.
+                // Unplugged, busy or silent. The last known state stands until the next look, because guessing
+                // that a silent headset is on would send sound to nobody.
             }
 
-            Publish(null);
+            _ready.TrySetResult();
             try
             {
                 await Task.Delay(RetryInterval, stop).ConfigureAwait(false);
@@ -90,6 +98,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? pollI
             catch (OperationCanceledException) when (!stop.IsCancellationRequested && ++missed < 5)
             {
                 // One lost reply says nothing about the headset, so the last known state stands.
+                _ready.TrySetResult();
             }
 
             await Task.Delay(_pollInterval, stop).ConfigureAwait(false);
@@ -104,5 +113,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? pollI
             _states = next;
             Changed?.Invoke();
         }
+
+        _ready.TrySetResult();
     }
 }

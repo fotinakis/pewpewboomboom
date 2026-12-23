@@ -62,6 +62,42 @@ public sealed class SteelSeriesExtrasTests : IDisposable
     }
 
     [Fact]
+    public async Task An_off_headset_stays_off_while_the_dongle_is_silent()
+    {
+        _port.Reply = "00B002025F036464";
+        _extras.Start();
+        await NextAsync();
+        Assert.True(_extras.Ready.IsCompleted);
+        _port.Reply = null;
+        await Task.Delay(6000);
+        Assert.False(Assert.Single(_extras.States).IsPoweredOn);
+    }
+
+    [Fact]
+    public async Task Is_ready_without_a_dongle_or_an_answer()
+    {
+        _port.IsPlugged = false;
+        _extras.Start();
+        await _extras.Ready.WaitAsync(TimeSpan.FromSeconds(1));
+        using var silent = new SteelSeriesExtras(new FakePort());
+        silent.Start();
+        Assert.False(silent.Ready.IsCompleted);
+        await silent.Ready.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Empty(silent.States);
+    }
+
+    [Fact]
+    public async Task Keeps_looking_after_an_unexpected_error()
+    {
+        _port.OpenError = new InvalidOperationException("Unexpected.");
+        _port.Reply = "00B003025F036464";
+        _extras.Start();
+        await _extras.Ready.WaitAsync(TimeSpan.FromSeconds(1));
+        _port.OpenError = null;
+        Assert.True((await NextAsync())!.IsPoweredOn);
+    }
+
+    [Fact]
     public void Leaves_Sonar_alone() => Assert.Contains("steelseriessonar.exe", _extras.CompanionProcesses);
 
     public void Dispose() => _extras.Dispose();
@@ -78,7 +114,9 @@ public sealed class SteelSeriesExtrasTests : IDisposable
 
         public volatile bool IsPlugged = true;
 
-        public IHeadsetPort? Open() => IsPlugged ? this : null;
+        public volatile Exception? OpenError;
+
+        public IHeadsetPort? Open() => OpenError is { } error ? throw error : IsPlugged ? this : null;
 
         public Task WriteAsync(ReadOnlyMemory<byte> report, CancellationToken cancellation)
         {

@@ -47,14 +47,15 @@
     </DataTemplate>
 
     <DataTemplate x:Key="AppTemplate">
-      <Grid Margin="0,0,6,6" Background="Transparent" Cursor="SizeAll" Focusable="True" AutomationProperties.Name="{Binding Name}"
+      <Grid x:Name="Chip" Tag="{Binding DataContext.ShowAux, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,6" Background="Transparent" Cursor="SizeAll" Focusable="True" AutomationProperties.Name="{Binding Name}"
             FocusVisualStyle="{StaticResource FocusRing}" MouseLeftButtonDown="OnDragStart" MouseMove="OnAppDrag">
         <Grid.ContextMenu>
           <ContextMenu>
             <MenuItem Header="Master" Command="{Binding ToMaster}" />
             <MenuItem Header="Game" Command="{Binding ToGame}" />
             <MenuItem Header="Chat" Command="{Binding ToChat}" />
-            <MenuItem Header="Aux" Command="{Binding ToAux}" />
+            <MenuItem Header="Aux" Command="{Binding ToAux}"
+                      Visibility="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource VisibleWhen}}" />
           </ContextMenu>
         </Grid.ContextMenu>
         <Rectangle x:Name="Outline" RadiusX="6" RadiusY="6" Fill="{StaticResource RaisedBrush}" Stroke="{StaticResource LineBrush}" />
