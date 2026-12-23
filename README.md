@@ -19,6 +19,14 @@ dotnet run --project src/PewPewBoomBoom.App
 
 Settings and the error log are in `%APPDATA%\PewPewBoomBoom`. Use `--settings <path>` to keep them somewhere else.
 
+## Share
+
+```powershell
+dotnet publish src/PewPewBoomBoom.App -p:PublishProfile=Standalone
+```
+
+This makes one file, `artifacts/standalone/PewPewBoomBoom.exe`, for 64-bit Windows. It needs nothing installed. It isn't signed, so Windows warns the first time it is opened.
+
 ## Test
 
 ```powershell

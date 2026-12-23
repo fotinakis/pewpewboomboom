@@ -1,8 +1,12 @@
+using System.Runtime.InteropServices;
+
 namespace PewPewBoomBoom.App;
 
 /// <summary>Lets one copy run at a time. Starting another one shows the first.</summary>
 public sealed class SingleInstance : IDisposable
 {
+    private const int AnyProcess = -1;
+
     private readonly EventWaitHandle _signal;
     private readonly RegisteredWaitHandle _registration;
 
@@ -21,6 +25,8 @@ public sealed class SingleInstance : IDisposable
             return new SingleInstance(signal, shown);
         }
 
+        // Windows only lets the program the user just started hand over the front of the screen.
+        _ = AllowSetForegroundWindow(AnyProcess);
         signal.Set();
         signal.Dispose();
         return null;
@@ -31,4 +37,7 @@ public sealed class SingleInstance : IDisposable
         _registration.Unregister(null);
         _signal.Dispose();
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int processId);
 }
