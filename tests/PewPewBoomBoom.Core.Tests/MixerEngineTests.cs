@@ -1,0 +1,138 @@
+using PewPewBoomBoom.Core;
+
+namespace PewPewBoomBoom.Tests;
+
+/// <summary>Whole passes against a pretend Windows.</summary>
+public class MixerEngineTests
+{
+    private static readonly Guid Headset = Guid.NewGuid();
+    private readonly FakeAudioSystem _audio = new();
+    private readonly FakeExtras _extras = new() { CompanionProcesses = ["vendor.exe"] };
+    private readonly ManualTime _time = new();
+    private readonly MixerEngine _engine;
+
+    public MixerEngineTests()
+    {
+        _audio.AddDevice("speakers");
+        _audio.AddDevice("headphones", kind: DeviceKind.Headphones, container: Headset);
+        _audio.AddDevice("webcam", flow: DeviceFlow.Capture);
+        _audio.AddDevice("headset mic", flow: DeviceFlow.Capture, kind: DeviceKind.Headphones, container: Headset);
+        _audio.AddApp(1, "game.exe");
+        _audio.AddApp(2, "discord.exe");
+        _audio.AddApp(3, "discord.exe");
+        _audio.AddApp(4, "browser.exe");
+        _engine = new MixerEngine(_audio, new MixerSettings(), [_extras], _time);
+        Power(true);
+        _engine.Edit(s => SettingsEditor.PinApp(SettingsEditor.PinApp(s, "game.exe", "Game", ChannelId.Game), "discord.exe", "Discord", ChannelId.Chat));
+        _engine.Reconcile();
+    }
+
+    private void Power(bool on, double game = 1, double chat = 1) => _extras.Set(new DeviceExtraState(Headset, on, new BalanceDial(game, chat)));
+
+    private void AssertAllOn(string device) => Assert.All(_audio.Sessions, s => Assert.Equal(device, s.DeviceId));
+
+    [Fact]
+    public void Everything_follows_the_headset_power()
+    {
+        AssertAllOn("headphones");
+        Assert.Equal("headset mic", _audio.DefaultCapture);
+
+        Power(false);
+        _engine.Reconcile();
+        Assert.True(_engine.MovedSound);
+        AssertAllOn("speakers");
+        Assert.Equal("webcam", _audio.DefaultCapture);
+
+        Power(true);
+        _engine.Reconcile();
+        AssertAllOn("headphones");
+        Assert.Equal("headset mic", _audio.DefaultCapture);
+    }
+
+    [Fact]
+    public void Game_can_use_the_speakers_while_the_headset_is_on_and_come_back()
+    {
+        _engine.Edit(s => SettingsEditor.SetDeviceEnabled(s, ChannelId.Game, "headphones", false));
+        _engine.Reconcile();
+        Assert.Equal("speakers", _audio.App("game.exe").DeviceId);
+        Assert.Equal("headphones", _audio.App("discord.exe").DeviceId);
+
+        _engine.Edit(s => SettingsEditor.SetDeviceEnabled(s, ChannelId.Game, "headphones", true));
+        _engine.Reconcile();
+        AssertAllOn("headphones");
+    }
+
+    [Fact]
+    public void Toggle_stays_off_through_a_power_cycle()
+    {
+        _engine.Edit(s => SettingsEditor.SetDeviceEnabled(s, ChannelId.Game, "headphones", false));
+        Power(false);
+        _engine.Reconcile();
+        Power(true);
+        _engine.Reconcile();
+        Assert.Equal("speakers", _audio.App("game.exe").DeviceId);
+    }
+
+    [Fact]
+    public void A_settled_mixer_does_nothing()
+    {
+        _audio.Log.Clear();
+        var settings = _engine.Settings;
+        _engine.Reconcile();
+        Assert.Empty(_audio.Log);
+        Assert.False(_engine.MovedSound);
+        Assert.Same(settings, _engine.Settings);
+    }
+
+    [Fact]
+    public void Outside_changes_are_undone_but_not_forever()
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            _audio.DefaultRender = "speakers";
+            _engine.Reconcile();
+        }
+
+        Assert.InRange(_audio.Log.Count(l => l == "default headphones"), 5, 6);
+        _time.Advance(11);
+        _engine.Reconcile();
+        Assert.Equal("headphones", _audio.DefaultRender);
+    }
+
+    [Fact]
+    public void Dial_and_faders_set_app_volumes()
+    {
+        _engine.Edit(s => SettingsEditor.SetVolume(SettingsEditor.SetVolume(s, ChannelId.Master, 1), ChannelId.Game, 0.5));
+        Power(true, game: 0.5);
+        var view = _engine.Reconcile();
+        Assert.Equal(0.25f, _audio.App("game.exe").Volume, 3);
+        Assert.Equal(1f, _audio.App("discord.exe").Volume, 3);
+        Assert.Equal(new BalanceView(true, 0.75), view.Balance);
+    }
+
+    [Fact]
+    public void Works_with_no_add_ons_and_a_plain_unplug()
+    {
+        var engine = new MixerEngine(_audio, _engine.Settings);
+        _audio.Change("headphones", d => d with { IsActive = false });
+        var view = engine.Reconcile();
+        AssertAllOn("speakers");
+        Assert.Null(view.Balance);
+    }
+
+    [Fact]
+    public void Companion_apps_are_left_alone()
+    {
+        _audio.AddApp(9, "vendor.exe", volume: 0.3f);
+        var view = _engine.Reconcile();
+        Assert.Equal(0.3f, _audio.App("vendor.exe").Volume);
+        Assert.DoesNotContain(view.Channels.SelectMany(c => c.Apps), a => a.Key == "vendor.exe");
+    }
+
+    [Fact]
+    public void Missing_routing_is_shown()
+    {
+        _audio.RoutingAvailable = false;
+        Assert.False(_engine.Reconcile().RoutingAvailable);
+    }
+}

@@ -1,0 +1,32 @@
+namespace PewPewBoomBoom.Core;
+
+/// <summary>An immutable picture of the mixer for the screen.</summary>
+public sealed record MixerView(
+    IReadOnlyList<ChannelView> Channels,
+    BalanceView? Balance,
+    bool ShowAux,
+    bool RoutingAvailable);
+
+public sealed record ChannelView(
+    ChannelId Id,
+    double Volume,
+    bool IsMuted,
+    IReadOnlyList<DeviceView> Devices,
+    IReadOnlyList<AppView> Apps);
+
+/// <param name="IsAvailable">Connected and switched on.</param>
+/// <param name="IsInUse">The channel plays through this device now.</param>
+public sealed record DeviceView(
+    string Id,
+    string Name,
+    string FullName,
+    bool IsEnabled,
+    bool IsHidden,
+    bool IsAvailable,
+    bool IsInUse);
+
+public sealed record AppView(string Key, string Name, bool IsRunning, bool NeedsRestart);
+
+/// <summary>Present only when a connected device has a balance dial.</summary>
+/// <param name="Position">0 is all game, 1 is all chat.</param>
+public sealed record BalanceView(bool IsActive, double Position);

@@ -1,0 +1,139 @@
+<UserControl x:Class="PewPewBoomBoom.App.ChannelControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root"
+             AllowDrop="True" DragOver="OnAppDragOver" DragLeave="OnDragLeave" Drop="OnAppDrop">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhen" />
+
+    <DataTemplate x:Key="DeviceTemplate">
+      <Grid Margin="0,0,0,6" Height="34" AllowDrop="True" ToolTip="{Binding FullName}" Background="Transparent" Cursor="SizeNS"
+            MouseLeftButtonDown="OnDragStart" MouseMove="OnDeviceDrag" DragOver="OnDeviceDragOver" DragLeave="OnDragLeave" Drop="OnDeviceDrop" PreviewKeyDown="OnDeviceKey">
+        <Rectangle x:Name="Fill" RadiusX="6" RadiusY="6" Fill="{Binding Accent, ElementName=Root}" Opacity="0" />
+        <Rectangle x:Name="Outline" RadiusX="6" RadiusY="6" Stroke="{StaticResource LineBrush}" StrokeThickness="1.5" />
+        <DockPanel Margin="9,0,2,0">
+          <Button x:Name="Menu" DockPanel.Dock="Right" Width="26" Height="28" Padding="0" Style="{StaticResource FlatButton}"
+                  AutomationProperties.Name="{Binding MenuName}" Click="OnMenuClick">
+            <Path Fill="{StaticResource TextBrush}" Data="M0,2 A2,2 0 1 1 4,2 A2,2 0 1 1 0,2 M6,2 A2,2 0 1 1 10,2 A2,2 0 1 1 6,2 M12,2 A2,2 0 1 1 16,2 A2,2 0 1 1 12,2" />
+            <Button.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="{Binding HideText}" Command="{Binding ToggleHidden}" />
+                <MenuItem Header="{Binding HideEverywhereText}" Command="{Binding ToggleHiddenEverywhere}" />
+              </ContextMenu>
+            </Button.ContextMenu>
+          </Button>
+          <ToggleButton x:Name="Toggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" Tag="{Binding Accent, ElementName=Root}"
+                        AutomationProperties.Name="{Binding AutomationName}" IsChecked="{Binding IsEnabled}" />
+          <TextBlock x:Name="Label" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
+        </DockPanel>
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+          <Setter TargetName="Label" Property="Foreground" Value="{StaticResource QuietBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+          <Setter TargetName="Outline" Property="StrokeDashArray" Value="3 2" />
+          <Setter TargetName="Label" Property="Foreground" Value="{StaticResource QuietBrush}" />
+          <Setter TargetName="Toggle" Property="Tag" Value="{StaticResource LineBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsHidden}" Value="True">
+          <Setter TargetName="Outline" Property="Stroke" Value="Transparent" />
+          <Setter TargetName="Label" Property="Foreground" Value="{StaticResource QuietBrush}" />
+          <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsInUse}" Value="True">
+          <Setter TargetName="Fill" Property="Opacity" Value="0.22" />
+          <Setter TargetName="Outline" Property="Stroke" Value="{Binding Accent, ElementName=Root}" />
+          <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="AppTemplate">
+      <Grid Margin="0,0,6,6" Background="Transparent" Cursor="SizeAll" Focusable="True" AutomationProperties.Name="{Binding Name}"
+            FocusVisualStyle="{StaticResource FocusRing}" MouseLeftButtonDown="OnDragStart" MouseMove="OnAppDrag">
+        <Grid.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Master" Command="{Binding ToMaster}" />
+            <MenuItem Header="Game" Command="{Binding ToGame}" />
+            <MenuItem Header="Chat" Command="{Binding ToChat}" />
+            <MenuItem Header="Aux" Command="{Binding ToAux}" />
+          </ContextMenu>
+        </Grid.ContextMenu>
+        <Rectangle x:Name="Outline" RadiusX="6" RadiusY="6" Fill="{StaticResource RaisedBrush}" Stroke="{StaticResource LineBrush}" />
+        <StackPanel Margin="9,5">
+          <TextBlock x:Name="Label" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
+          <TextBlock Text="Restart app" FontSize="12" Foreground="{StaticResource WarningBrush}" Visibility="{Binding NeedsRestart, Converter={StaticResource VisibleWhen}}" />
+        </StackPanel>
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding IsRunning}" Value="False">
+          <Setter TargetName="Outline" Property="Fill" Value="Transparent" />
+          <Setter TargetName="Outline" Property="StrokeDashArray" Value="3 2" />
+          <Setter TargetName="Label" Property="Foreground" Value="{StaticResource QuietBrush}" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Border x:Name="Column" Background="{StaticResource PanelBrush}" BorderBrush="Transparent" BorderThickness="2" CornerRadius="8" Padding="10">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="232" />
+        <RowDefinition Height="*" MinHeight="110" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="150" />
+      </Grid.RowDefinitions>
+
+      <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" Foreground="{Binding Accent, ElementName=Root}" Margin="2,0,0,10" />
+
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding Devices}" ItemTemplate="{StaticResource DeviceTemplate}" Focusable="False" />
+          <ToggleButton HorizontalAlignment="Left" Style="{StaticResource FlatButton}" Padding="8,3" Foreground="{StaticResource QuietBrush}"
+                        IsChecked="{Binding IsExpanded}" Visibility="{Binding CanExpand, Converter={StaticResource VisibleWhen}}">
+            <StackPanel Orientation="Horizontal">
+              <Path x:Name="Chevron" Margin="0,1,7,0" VerticalAlignment="Center" StrokeThickness="2" Stroke="{StaticResource QuietBrush}">
+                <Path.Style>
+                  <Style TargetType="Path">
+                    <Setter Property="Data" Value="M1,1 L6,6 L11,1" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                        <Setter Property="Data" Value="M1,6 L6,1 L11,6" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Path.Style>
+              </Path>
+              <TextBlock Text="{Binding ExpandText}" />
+            </StackPanel>
+          </ToggleButton>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Slider Grid.Row="2" Style="{StaticResource Fader}" Margin="0,8" HorizontalAlignment="Center" Foreground="{Binding Accent, ElementName=Root}"
+              AutomationProperties.Name="{Binding VolumeName}" Value="{Binding Volume}" PreviewMouseWheel="OnFaderWheel" />
+
+      <DockPanel Grid.Row="3" Margin="2,0,0,10">
+        <ToggleButton DockPanel.Dock="Right" Content="Mute" Style="{StaticResource MuteButton}" AutomationProperties.Name="{Binding MuteName}" IsChecked="{Binding IsMuted}" />
+        <TextBlock Text="{Binding VolumeText}" VerticalAlignment="Center" FontSize="15" Foreground="{StaticResource TextBrush}" />
+      </DockPanel>
+
+      <Border Grid.Row="4" BorderBrush="{StaticResource RaisedBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+        <DockPanel Visibility="{Binding AcceptsApps, Converter={StaticResource VisibleWhen}}">
+          <TextBlock DockPanel.Dock="Top" Text="Apps" Margin="2,0,0,6" Foreground="{StaticResource QuietBrush}" />
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppTemplate}" Focusable="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

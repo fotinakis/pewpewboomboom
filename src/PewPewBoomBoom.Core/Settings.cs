@@ -1,0 +1,69 @@
+using System.Collections.Immutable;
+
+namespace PewPewBoomBoom.Core;
+
+public enum ChannelId
+{
+    Master,
+    Game,
+    Chat,
+    Mic,
+    Aux,
+}
+
+public static class Channels
+{
+    public static ImmutableArray<ChannelId> All { get; } = [.. Enum.GetValues<ChannelId>()];
+
+    public static DeviceFlow Flow(this ChannelId id) => id == ChannelId.Mic ? DeviceFlow.Capture : DeviceFlow.Render;
+
+    /// <summary>Apps can be pinned here. Apps without a pin play through Master.</summary>
+    public static bool AcceptsPins(this ChannelId id) => id is ChannelId.Game or ChannelId.Chat or ChannelId.Aux;
+}
+
+/// <summary>A device's place in one channel's order.</summary>
+public sealed record DeviceEntry(string Id, string Name, string FullName, bool Enabled = true, bool Hidden = false);
+
+public sealed record ChannelSettings
+{
+    public double Volume { get; init; } = 1;
+
+    public bool Muted { get; init; }
+
+    /// <summary>Most preferred first.</summary>
+    public ImmutableList<DeviceEntry> Devices { get; init; } = [];
+}
+
+public sealed record PinnedApp(string Name, ChannelId Channel);
+
+/// <summary>Everything the user has chosen. This is the truth that Windows is made to match.</summary>
+public sealed record MixerSettings
+{
+    public int Version { get; init; } = 1;
+
+    public bool ShowAux { get; init; } = true;
+
+    /// <summary>False until starting levels have been taken from Windows.</summary>
+    public bool LevelsInitialized { get; init; }
+
+    public ImmutableDictionary<ChannelId, ChannelSettings> Channels { get; init; } =
+        Core.Channels.All.ToImmutableDictionary(id => id, _ => new ChannelSettings());
+
+    /// <summary>Keyed by <see cref="AudioSession.AppKey"/>.</summary>
+    public ImmutableDictionary<string, PinnedApp> Pins { get; init; } = ImmutableDictionary<string, PinnedApp>.Empty;
+
+    public ChannelSettings this[ChannelId id] => Channels[id];
+
+    public MixerSettings With(ChannelId id, Func<ChannelSettings, ChannelSettings> change)
+    {
+        var current = Channels[id];
+        var next = change(current);
+        return ReferenceEquals(current, next) ? this : this with { Channels = Channels.SetItem(id, next) };
+    }
+
+    /// <summary>The channel an app plays through. Pins to a channel that isn't shown wait on Master.</summary>
+    public ChannelId ChannelFor(string? appKey) =>
+        appKey is not null && Pins.TryGetValue(appKey, out var pin) && (pin.Channel != ChannelId.Aux || ShowAux)
+            ? pin.Channel
+            : ChannelId.Master;
+}

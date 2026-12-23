@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PewPewBoomBoom.App/PewPewBoomBoom.App.csproj" />
+    <Project Path="src/PewPewBoomBoom.Core/PewPewBoomBoom.Core.csproj" />
+    <Project Path="src/PewPewBoomBoom.SteelSeries/PewPewBoomBoom.SteelSeries.csproj" />
+    <Project Path="src/PewPewBoomBoom.Windows/PewPewBoomBoom.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PewPewBoomBoom.App.Tests/PewPewBoomBoom.App.Tests.csproj" />
+    <Project Path="tests/PewPewBoomBoom.Core.Tests/PewPewBoomBoom.Core.Tests.csproj" />
+    <Project Path="tests/PewPewBoomBoom.SteelSeries.Tests/PewPewBoomBoom.SteelSeries.Tests.csproj" />
+    <Project Path="tests/PewPewBoomBoom.Windows.Tests/PewPewBoomBoom.Windows.Tests.csproj" />
+  </Folder>
+</Solution>
