@@ -7,7 +7,7 @@
     <BooleanToVisibilityConverter x:Key="VisibleWhen" />
 
     <DataTemplate x:Key="DeviceTemplate">
-      <Grid Margin="0,0,0,6" Height="34" AllowDrop="True" ToolTip="{Binding FullName}" Background="Transparent" Cursor="SizeNS"
+      <Grid Margin="0,0,0,6" MinHeight="34" AllowDrop="True" ToolTip="{Binding FullName}" Background="Transparent" Cursor="SizeNS"
             MouseLeftButtonDown="OnDragStart" MouseMove="OnDeviceDrag" DragOver="OnDeviceDragOver" DragLeave="OnDragLeave" Drop="OnDeviceDrop" PreviewKeyDown="OnDeviceKey">
         <Rectangle x:Name="Fill" RadiusX="6" RadiusY="6" Fill="{Binding Accent, ElementName=Root}" Opacity="0" />
         <Rectangle x:Name="Outline" RadiusX="6" RadiusY="6" Stroke="{StaticResource LineBrush}" StrokeThickness="1.5" />
@@ -24,7 +24,7 @@
           </Button>
           <ToggleButton x:Name="Toggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" Tag="{Binding Accent, ElementName=Root}"
                         AutomationProperties.Name="{Binding AutomationName}" IsChecked="{Binding IsEnabled}" />
-          <TextBlock x:Name="Label" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
+          <TextBlock x:Name="Label" Text="{Binding Name}" Margin="0,4" MaxHeight="38" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
         </DockPanel>
       </Grid>
       <DataTemplate.Triggers>
@@ -80,7 +80,7 @@
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
-        <RowDefinition Height="232" />
+        <RowDefinition Height="1.5*" MinHeight="180" />
         <RowDefinition Height="*" MinHeight="110" />
         <RowDefinition Height="Auto" />
         <RowDefinition Height="150" />

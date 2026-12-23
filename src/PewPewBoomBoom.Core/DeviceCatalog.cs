@@ -21,6 +21,10 @@ public static class DeviceCatalog
         var added = active.Values.Where(d => !entries.Exists(e => e.Id == d.Id))
             .OrderBy(d => d.Kind)
             .ThenBy(d => defaults.Contains(d.Id) ? 0 : 1)
+
+            // The default can be another mixer's virtual device. Its sound still comes out of a real one.
+            .ThenByDescending(d => snapshot.Sessions.Any(s => s.DeviceId == d.Id && s.IsPlaying))
+            .ThenByDescending(d => snapshot.Sessions.Count(s => s.DeviceId == d.Id))
             .ThenBy(d => d.FullName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(d => d.Id, StringComparer.Ordinal)
             .ToList();
@@ -30,9 +34,9 @@ public static class DeviceCatalog
         {
             // Windows gives a device a new id when it moves to another USB port. If exactly one missing
             // device has the same name, this is that device, so it keeps its place.
-            var missing = result.FindAll(e => !active.ContainsKey(e.Id) && e.FullName == device.FullName);
-            result = missing.Count == 1 && added.Count(d => d.FullName == device.FullName) == 1
-                ? result.Replace(missing[0], missing[0] with { Id = device.Id, Name = device.Name })
+            var missing = result.FindAll(e => !active.ContainsKey(e.Id) && SameName(e.FullName, device.FullName));
+            result = missing.Count == 1 && added.Count(d => SameName(d.FullName, device.FullName)) == 1
+                ? result.Replace(missing[0], missing[0] with { Id = device.Id, Name = device.Name, FullName = device.FullName })
 
                 // Virtual devices usually belong to another mixer, so they start out of the way.
                 : result.Add(new DeviceEntry(device.Id, device.Name, device.FullName, Hidden: device.IsVirtual && hasPhysical));
@@ -40,4 +44,6 @@ public static class DeviceCatalog
 
         return result;
     }
+
+    private static bool SameName(string a, string b) => DeviceNames.WithoutPortNumber(a) == DeviceNames.WithoutPortNumber(b);
 }

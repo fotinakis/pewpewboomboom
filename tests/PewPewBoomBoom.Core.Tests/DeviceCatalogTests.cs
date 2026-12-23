@@ -61,4 +61,21 @@ public class DeviceCatalogTests
         Assert.Same(settings, DeviceCatalog.Sync(settings, Build.Snapshot([Device("a", "A")])));
         Assert.Equal("New", DeviceCatalog.Sync(settings, Build.Snapshot([Device("a", "New")]))[ChannelId.Aux].Devices[0].Name);
     }
+
+    [Fact]
+    public void Another_port_number_is_the_same_device()
+    {
+        var before = DeviceCatalog.Sync(new MixerSettings(), Build.Snapshot([Device("old", "Speakers (USB)"), Device("x", "X")]));
+        Assert.Equal(["new", "x"], DeviceCatalog.Sync(before, Build.Snapshot([Device("new", "Speakers (2- USB)"), Device("x", "X")])).Ids(ChannelId.Game));
+    }
+
+    [Fact]
+    public void First_run_prefers_the_real_device_behind_a_virtual_default()
+    {
+        var settings = DeviceCatalog.Sync(new MixerSettings(), Build.Snapshot(
+            [Device("a", "A"), Device("used", "B"), Device("playing", "C"), Device("v", "V", isVirtual: true)],
+            [Build.Session(1, "a.exe", "v"), Build.Session(2, "a.exe", "used", playing: false), Build.Session(3, "audiodg.exe", "playing")],
+            render: "v"));
+        Assert.Equal(["v", "playing", "used", "a"], settings.Ids(ChannelId.Master));
+    }
 }

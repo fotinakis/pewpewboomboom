@@ -64,6 +64,27 @@ public sealed class MixerHostTests : IDisposable
     }
 
     [Fact]
+    public void Opens_audio_again_when_it_is_missing_or_keeps_failing()
+    {
+        var opened = 0;
+        var broken = new FakeAudioSystem { CaptureError = new InvalidOperationException("service stopped") };
+        using var host = new MixerHost(() => ++opened switch { 1 => throw new InvalidOperationException("not ready"), 2 => broken, _ => _audio }, _store, []);
+        host.ViewChanged += _views.Add;
+        host.Failed += _errors.Add;
+        host.Post(e => e.Edit(s => SettingsEditor.SetVolume(s, ChannelId.Game, 0.25)));
+        host.Post(_ => { });
+        host.Start();
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.True(_errors.TryTake(out _, TimeSpan.FromSeconds(5)));
+            broken.RaiseChanged();
+        }
+
+        Assert.Equal(0.25, Next().Channels.Single(c => c.Id == ChannelId.Game).Volume);
+        Assert.True(broken.IsDisposed);
+    }
+
+    [Fact]
     public void Ignores_actions_after_it_stops()
     {
         _host.Start();

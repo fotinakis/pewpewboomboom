@@ -13,6 +13,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        if (Background is System.Windows.Media.SolidColorBrush background)
+        {
+            TitleBar.Match(this, background.Color);
+        }
     }
 
     public event Action? QuitRequested;

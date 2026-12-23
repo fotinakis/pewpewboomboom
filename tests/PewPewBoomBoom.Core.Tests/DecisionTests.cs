@@ -143,7 +143,7 @@ public class AppSessionsTests
     public void Leaves_out_recording_and_companion_sessions()
     {
         var snapshot = Build.Snapshot([Build.Device("s"), Build.Device("m", DeviceFlow.Capture)],
-            [Build.Session(1, "a.exe", "s"), Build.Session(1, "a.exe", "m"), Build.Session(2, "vendor.exe", "s"), Build.Session(3, null, "s")]);
+            [Build.Session(1, "a.exe", "s"), Build.Session(1, "a.exe", "m"), Build.Session(2, "vendor.exe", "s"), Build.Session(3, null, "s"), Build.Session(4, "audiodg.exe", "s")]);
         Assert.Equal([1, 3], AppSessions.Managed(snapshot, new HashSet<string> { "vendor.exe" }).Select(s => s.ProcessId));
     }
 
@@ -157,12 +157,29 @@ public class AppSessionsTests
 
 public class DeviceNamesTests
 {
-    [Fact]
-    public void Shared_names_are_numbered_the_same_in_any_order()
+    private static string[] Names(params string[] fullNames)
     {
-        DeviceEntry a = new("1", "TV", "TV"), b = new("2", "TV", "TV"), c = new("3", "Desk", "Desk");
-        var names = DeviceNames.Unique([b, a, c, a]);
-        Assert.Equal(["TV", "TV 2", "Desk"], [names["1"], names["2"], names["3"]]);
-        Assert.Equal(names, DeviceNames.Unique([a, b, c]));
+        var entries = fullNames.Select((name, i) => new DeviceEntry($"{i}", name.Split(" (")[0], name)).ToList();
+        var names = DeviceNames.Unique(entries);
+        Assert.Equal(names, DeviceNames.Unique(entries.AsEnumerable().Reverse()));
+        return [.. entries.Select(e => names[e.Id])];
     }
+
+    [Fact]
+    public void Shared_names_are_numbered_the_same_in_any_order() =>
+        Assert.Equal(["TV", "TV 2", "Desk"], Names("TV (GPU)", "TV (GPU)", "Desk"));
+
+    [Fact]
+    public void Plain_parts_show_the_product() =>
+        Assert.Equal(["Wireless Headset", "Gaming Monitor", "Webcam (USB) Pro"], Names("Headphones (2- Wireless Headset)", "Gaming Monitor (HDMI Audio)", "Microphone (Webcam (USB) Pro)"));
+
+    [Fact]
+    public void Parts_of_one_product_keep_their_own_names() =>
+        Assert.Equal(["Speakers", "Headphones"], Names("Speakers (Onboard)", "Headphones (Onboard)"));
+
+    [Theory]
+    [InlineData("Speakers (2- USB Audio)", "Speakers (USB Audio)")]
+    [InlineData("10- USB Audio", "USB Audio")]
+    [InlineData("Type 2- Audio", "Type 2- Audio")]
+    public void Port_numbers_are_dropped(string name, string expected) => Assert.Equal(expected, DeviceNames.WithoutPortNumber(name));
 }

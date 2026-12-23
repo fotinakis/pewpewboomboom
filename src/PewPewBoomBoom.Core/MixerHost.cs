@@ -13,6 +13,8 @@ public sealed class MixerHost : IDisposable
     private static readonly TimeSpan FollowUpInterval = TimeSpan.FromMilliseconds(15);
     private static readonly TimeSpan FollowUpDuration = TimeSpan.FromMilliseconds(800);
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromMilliseconds(500);
+    private const int FailuresBeforeReopening = 3;
 
     private readonly Func<IAudioSystem> _createAudio;
     private readonly ISettingsStore _store;
@@ -81,22 +83,61 @@ public sealed class MixerHost : IDisposable
     private void Run()
     {
         var saved = _store.Load();
-        using var audio = _createAudio();
-        var engine = new MixerEngine(audio, saved, _extras);
-        audio.Changed += Wake;
+        var settings = saved;
         foreach (var extra in _extras)
         {
             extra.Changed += Wake;
             extra.Start();
         }
 
+        while (!_work.IsCompleted)
+        {
+            try
+            {
+                using var audio = _createAudio();
+                var engine = new MixerEngine(audio, settings, _extras);
+                audio.Changed += Wake;
+                try
+                {
+                    RunEngine(engine, ref saved);
+                }
+                finally
+                {
+                    settings = engine.Settings;
+                    audio.Changed -= Wake;
+                }
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // The Windows audio service can be missing for a while, such as right after signing in.
+                Failed?.Invoke(exception);
+                if (_work.IsAddingCompleted)
+                {
+                    break;
+                }
+
+                Thread.Sleep(RetryInterval);
+            }
+        }
+
+        foreach (var extra in _extras)
+        {
+            extra.Changed -= Wake;
+        }
+    }
+
+    /// <summary>Returns when the host stops, or when the audio system keeps failing and needs to be opened again.</summary>
+    private void RunEngine(MixerEngine engine, ref MixerSettings saved)
+    {
         var followUp = new Stopwatch();
         var unsaved = new Stopwatch();
-        while (true)
+        var failures = 0;
+        while (failures < FailuresBeforeReopening)
         {
             try
             {
                 var view = engine.Reconcile();
+                failures = 0;
                 if (engine.MovedSound)
                 {
                     followUp.Restart();
@@ -107,6 +148,7 @@ public sealed class MixerHost : IDisposable
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 // A device can vanish halfway through. The next pass sees the new state.
+                failures++;
                 Failed?.Invoke(exception);
             }
 
@@ -144,12 +186,6 @@ public sealed class MixerHost : IDisposable
             {
                 break;
             }
-        }
-
-        audio.Changed -= Wake;
-        foreach (var extra in _extras)
-        {
-            extra.Changed -= Wake;
         }
     }
 

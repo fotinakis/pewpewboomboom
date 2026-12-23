@@ -123,3 +123,9 @@ public class TrayIconTests
     [Fact]
     public void Can_be_shown_and_removed() => Sta.Run(() => new TrayIcon(() => { }, () => { }).Dispose());
 }
+
+public class TitleBarTests
+{
+    [Fact]
+    public void Windows_wants_blue_green_red() => Assert.Equal(0x332211, TitleBar.ToColorRef(System.Windows.Media.Color.FromRgb(0x11, 0x22, 0x33)));
+}
