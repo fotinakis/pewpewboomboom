@@ -9,7 +9,6 @@
     <DataTemplate x:Key="DeviceTemplate">
       <Grid Margin="0,0,0,6" MinHeight="34" AllowDrop="True" ToolTip="{Binding FullName}" Background="Transparent" Cursor="SizeNS"
             MouseLeftButtonDown="OnDragStart" MouseMove="OnDeviceDrag" DragOver="OnDeviceDragOver" DragLeave="OnDragLeave" Drop="OnDeviceDrop" PreviewKeyDown="OnDeviceKey">
-        <Rectangle x:Name="Fill" RadiusX="6" RadiusY="6" Fill="{Binding Accent, ElementName=Root}" Opacity="0" />
         <Rectangle x:Name="Outline" RadiusX="6" RadiusY="6" Stroke="{StaticResource LineBrush}" StrokeThickness="1.5" />
         <DockPanel Margin="9,0,2,0">
           <Button x:Name="Menu" DockPanel.Dock="Right" Width="26" Height="28" Padding="0" Style="{StaticResource FlatButton}"
@@ -42,9 +41,7 @@
           <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
         </DataTrigger>
         <DataTrigger Binding="{Binding IsInUse}" Value="True">
-          <Setter TargetName="Fill" Property="Opacity" Value="0.22" />
           <Setter TargetName="Outline" Property="Stroke" Value="{Binding Accent, ElementName=Root}" />
-          <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
@@ -88,10 +85,8 @@
 
       <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" Foreground="{Binding Accent, ElementName=Root}" Margin="2,0,0,10" />
 
-      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel>
-          <ItemsControl ItemsSource="{Binding Devices}" ItemTemplate="{StaticResource DeviceTemplate}" Focusable="False" />
-          <ToggleButton HorizontalAlignment="Left" Style="{StaticResource FlatButton}" Padding="8,3" Foreground="{StaticResource QuietBrush}"
+      <DockPanel Grid.Row="1">
+        <ToggleButton x:Name="Expander" DockPanel.Dock="Bottom" HorizontalAlignment="Left" Style="{StaticResource FlatButton}" Padding="8,3" Foreground="{StaticResource QuietBrush}"
                         IsChecked="{Binding IsExpanded}" Visibility="{Binding CanExpand, Converter={StaticResource VisibleWhen}}">
             <StackPanel Orientation="Horizontal">
               <Path x:Name="Chevron" Margin="0,1,7,0" VerticalAlignment="Center" StrokeThickness="2" Stroke="{StaticResource QuietBrush}">
@@ -109,8 +104,10 @@
               <TextBlock Text="{Binding ExpandText}" />
             </StackPanel>
           </ToggleButton>
-        </StackPanel>
-      </ScrollViewer>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+          <ItemsControl ItemsSource="{Binding Devices}" ItemTemplate="{StaticResource DeviceTemplate}" Focusable="False" />
+        </ScrollViewer>
+      </DockPanel>
 
       <Slider Grid.Row="2" Style="{StaticResource Fader}" Margin="0,8" HorizontalAlignment="Center" Foreground="{Binding Accent, ElementName=Root}"
               AutomationProperties.Name="{Binding VolumeName}" Value="{Binding Volume}" PreviewMouseWheel="OnFaderWheel" />

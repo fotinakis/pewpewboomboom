@@ -145,6 +145,29 @@ public class MainWindowTests
         rig => rig.Main.Game.IsExpanded = true);
 
     [Fact]
+    public void Show_less_stays_where_Show_all_was_with_many_devices() => WithWindow(
+        (window, rig) =>
+        {
+            var game = Find<ChannelControl>(window).First(c => c.DataContext == rig.Main.Game);
+            var expander = Find<ToggleButton>(game).First(b => b.Name == "Expander");
+            double Position() => expander.TranslatePoint(default, game).Y;
+            var scroller = Find<ScrollViewer>(game).First();
+            var before = Position();
+
+            expander.IsChecked = true;
+            Sta.Settle();
+            Assert.True(scroller.ScrollableHeight > 0);
+            Assert.Equal(before, Position());
+
+            scroller.ScrollToBottom();
+            Sta.Settle();
+            Save(window, "many-devices");
+            Assert.Equal(before, Position());
+            Assert.True(expander.IsVisible);
+        },
+        prepare: rig => rig.Show(Channel(ChannelId.Game, [.. Outputs, .. Enumerable.Range(1, 10).Select(i => Device($"Hidden {i}", hidden: true))])));
+
+    [Fact]
     public void The_dots_open_the_device_menu() => WithWindow((window, rig) =>
     {
         var button = Named<Button>(window, "Game: Speakers menu");
