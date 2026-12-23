@@ -29,6 +29,28 @@ public sealed class WindowsAudioSystemTests(ITestOutputHelper output) : IDisposa
         }
     }
 
+    /// <summary>Routes this process. A mixer that is open on this PC undoes that a few times before it gives up, so this insists until the route holds.</summary>
+    private void RouteTo(string deviceId)
+    {
+        for (var attempt = 1; attempt <= 10; attempt++)
+        {
+            _audio.SetProcessDevice(ProcessId, deviceId);
+            var watch = Stopwatch.StartNew();
+            while (_audio.Capture().ProcessDevices![ProcessId] == deviceId)
+            {
+                if (watch.ElapsedMilliseconds > 300)
+                {
+                    output.WriteLine($"route held on attempt {attempt}");
+                    return;
+                }
+
+                Thread.Sleep(5);
+            }
+        }
+
+        Assert.Fail("Another program keeps undoing the route.");
+    }
+
     private static AudioSession? Mine(AudioSnapshot snapshot, string? device = null) =>
         snapshot.Sessions.FirstOrDefault(s => s.ProcessId == ProcessId && s.IsPlaying && (device is null || s.DeviceId == device));
 
@@ -76,18 +98,21 @@ public sealed class WindowsAudioSystemTests(ITestOutputHelper output) : IDisposa
 
         Assert.NotNull(session.AppKey);
         Assert.NotEmpty(session.AppName);
-        _audio.SetSessionVolume(session.InstanceId, 0.25f, true);
-        session = _audio.Capture().Sessions.Single(s => s.InstanceId == session.InstanceId);
-        Assert.Equal(0.25f, session.Volume, 3);
-        Assert.True(session.IsMuted);
+
+        // An open mixer puts its own level back, so this sets the level again until it is seen.
+        WaitFor(_ =>
+        {
+            _audio.SetSessionVolume(session.InstanceId, 0.25f, true);
+            var set = _audio.Capture().Sessions.Single(s => s.InstanceId == session.InstanceId);
+            return set.IsMuted && Math.Abs(set.Volume - 0.25f) < 0.001f;
+        });
         _audio.SetSessionVolume(session.InstanceId, 1, false);
 
         try
         {
             foreach (var device in devices.Take(2))
             {
-                _audio.SetProcessDevice(ProcessId, device.Id);
-                Assert.Equal(device.Id, _audio.Capture().ProcessDevices![ProcessId]);
+                RouteTo(device.Id);
                 output.WriteLine($"move to {device.FullName}");
 
                 // Whether a stream moves while it plays is up to the app. This simple one picks its device when it starts.
