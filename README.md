@@ -67,6 +67,10 @@ Some tests use the PC's real sound devices. They play silence.
 * **App**: the window and tray icon.
 * **Release**: the tool behind the scripts.
 
+## Third-party software
+
+The installed app includes [.NET](https://github.com/dotnet/runtime) and [Velopack](https://github.com/velopack/velopack), both under the MIT license. Their license texts are in the app's `licenses` folder.
+
 ## License
 
 [MIT](LICENSE)

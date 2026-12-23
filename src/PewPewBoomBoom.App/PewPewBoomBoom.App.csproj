@@ -34,4 +34,15 @@
     <ProjectReference Include="..\PewPewBoomBoom.Updates\PewPewBoomBoom.Updates.csproj" />
   </ItemGroup>
 
+  <!-- Every copy that is shared carries the licenses of what is inside it. .NET's come from the version being shipped. -->
+  <Target Name="IncludeLicenses" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <_LicensedPack Include="@(ResolvedRuntimePack)" Condition="'%(FrameworkName)' == 'Microsoft.NETCore.App' Or '%(FrameworkName)' == 'Microsoft.WindowsDesktop.App'" />
+      <_PackLicense Include="%(_LicensedPack.PackageDirectory)\LICENSE*;%(_LicensedPack.PackageDirectory)\THIRD-PARTY-NOTICES*" PackName="%(_LicensedPack.FrameworkName)" />
+      <ResolvedFileToPublish Include="@(_PackLicense)" RelativePath="licenses\%(_PackLicense.PackName).%(_PackLicense.Filename).txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+      <ResolvedFileToPublish Include="..\..\licenses\*.txt" RelativePath="licenses\%(Filename).txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+    <Error Text="The .NET license files were not found." Condition="'@(_PackLicense)' == ''" />
+  </Target>
+
 </Project>
