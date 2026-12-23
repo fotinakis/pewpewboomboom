@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PewPewBoomBoom.App.ViewModels;
 using PewPewBoomBoom.Core;
+using PewPewBoomBoom.Core.Updates;
 using static PewPewBoomBoom.App.Tests.Rig;
 
 namespace PewPewBoomBoom.App.Tests;
@@ -204,4 +205,46 @@ public class MainWindowTests
             chip.ContextMenu.IsOpen = false;
         },
         prepare: rig => rig.Show(null, showAux, true, Sample(headset: true)));
+
+    [Fact]
+    public void Update_appears_only_when_there_is_one_and_installs_on_a_click() => WithWindow(
+        (window, rig) =>
+        {
+            Assert.False(Shows(window, "Update"));
+            rig.Main.ShowUpdate(new UpdateStatus(UpdateStage.Available));
+            Sta.Settle();
+            Save(window, "update");
+            Assert.True(Shows(window, "Update"));
+            Assert.Equal(0, rig.Installs);
+
+            var button = Find<Button>(window).First(b => Equals(b.Content, "Update"));
+            button.Command.Execute(null);
+            Assert.Equal(1, rig.Installs);
+
+            rig.Main.ShowUpdate(new UpdateStatus(UpdateStage.Downloading, 60));
+            Sta.Settle();
+            Save(window, "update-downloading");
+            Assert.False(button.IsEnabled);
+            Assert.True(Named<ProgressBar>(window, "Update progress").IsVisible);
+
+            rig.Main.ShowUpdate(new UpdateStatus(UpdateStage.Failed));
+            Sta.Settle();
+            Save(window, "update-failed");
+            Assert.True(button.IsEnabled);
+            Assert.True(Shows(window, "Update failed"));
+        });
+
+    [Fact]
+    public void After_an_update_the_window_only_comes_back_in_front_if_it_was_there() => WithWindow((window, _) =>
+    {
+        Assert.False(window.IsActive);
+        Assert.Equal(WindowStart.Minimized, window.StartAfterUpdate);
+        window.Hide();
+        Assert.Equal(WindowStart.Tray, window.StartAfterUpdate);
+
+        window.ShowMinimized();
+        Sta.Settle();
+        Assert.Equal(WindowState.Minimized, window.WindowState);
+        Assert.False(window.IsActive);
+    });
 }

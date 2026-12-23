@@ -21,6 +21,18 @@ public partial class MainWindow : Window
 
     public event Action? QuitRequested;
 
+    /// <summary>A download takes a while, and by the end the user may be in a game. Then the new version stays out of the way.</summary>
+    public WindowStart StartAfterUpdate => !IsVisible ? WindowStart.Tray : IsActive ? WindowStart.Open : WindowStart.Minimized;
+
+    /// <summary>Puts the window on the taskbar and leaves the keyboard with the app in use.</summary>
+    public void ShowMinimized()
+    {
+        ShowActivated = false;
+        WindowState = WindowState.Minimized;
+        Show();
+        ShowActivated = true;
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);

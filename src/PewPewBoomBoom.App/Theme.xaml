@@ -8,6 +8,7 @@
   <SolidColorBrush x:Key="TextBrush" Color="#EEF1F5" />
   <SolidColorBrush x:Key="QuietBrush" Color="#A3ADBB" />
   <SolidColorBrush x:Key="WarningBrush" Color="#FFB454" />
+  <SolidColorBrush x:Key="AccentBrush" Color="#8F9BFF" />
   <SolidColorBrush x:Key="DangerBrush" Color="#C93C4B" />
 
   <Style x:Key="FocusRing">
@@ -40,6 +41,29 @@
               <Setter TargetName="Body" Property="Background" Value="{StaticResource HoverBrush}" />
             </Trigger>
           </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="UpdateButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Style.Triggers>
+      <Trigger Property="IsEnabled" Value="False">
+        <Setter Property="Foreground" Value="{StaticResource QuietBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style x:Key="UpdateProgress" TargetType="ProgressBar">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ProgressBar">
+          <Grid Height="2">
+            <Border x:Name="PART_Track" />
+            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{StaticResource AccentBrush}" />
+          </Grid>
         </ControlTemplate>
       </Setter.Value>
     </Setter>

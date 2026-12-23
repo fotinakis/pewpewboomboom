@@ -8,18 +8,30 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <StartupObject>PewPewBoomBoom.App.Program</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- The manifest carries the DPI setting for WPF. Windows Forms is used only for the tray icon. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <!-- Built into the app. Trying out the updater overrides them, to stay clear of the real app and key. -->
+  <PropertyGroup>
+    <AppId Condition="'$(AppId)' == ''">PewPewBoomBoom</AppId>
+    <ReleasesUrl Condition="'$(ReleasesUrl)' == ''">https://github.com/fotinakis/pewpewboomboom/releases</ReleasesUrl>
+    <ReleaseKeyFile Condition="'$(ReleaseKeyFile)' == ''">$(MSBuildThisFileDirectory)release-key.pem</ReleaseKeyFile>
   </PropertyGroup>
 
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <Resource Include="Assets\app.ico" />
+    <AssemblyMetadata Include="AppId" Value="$(AppId)" />
+    <AssemblyMetadata Include="ReleasesUrl" Value="$(ReleasesUrl)" />
+    <EmbeddedResource Include="$(ReleaseKeyFile)" LogicalName="release-key.pem" />
     <ProjectReference Include="..\PewPewBoomBoom.Core\PewPewBoomBoom.Core.csproj" />
     <ProjectReference Include="..\PewPewBoomBoom.Windows\PewPewBoomBoom.Windows.csproj" />
     <ProjectReference Include="..\PewPewBoomBoom.SteelSeries\PewPewBoomBoom.SteelSeries.csproj" />
+    <ProjectReference Include="..\PewPewBoomBoom.Updates\PewPewBoomBoom.Updates.csproj" />
   </ItemGroup>
 
 </Project>

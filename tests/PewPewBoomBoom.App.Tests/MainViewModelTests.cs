@@ -1,4 +1,5 @@
 using PewPewBoomBoom.Core;
+using PewPewBoomBoom.Core.Updates;
 
 namespace PewPewBoomBoom.App.Tests;
 
@@ -53,5 +54,18 @@ public class MainViewModelTests
         Assert.True(_rig.Main.RoutingAvailable);
         _rig.Show(null, true, false);
         Assert.False(_rig.Main.RoutingAvailable);
+    }
+
+    [Theory]
+    [InlineData(UpdateStage.None, false, false, false, false)]
+    [InlineData(UpdateStage.Available, true, true, false, false)]
+    [InlineData(UpdateStage.Downloading, true, false, true, false)]
+    [InlineData(UpdateStage.Failed, true, true, false, true)]
+    public void The_update_button_follows_the_update(UpdateStage stage, bool shown, bool enabled, bool progress, bool failed)
+    {
+        Assert.False(_rig.Main.HasUpdate);
+        _rig.Main.ShowUpdate(new UpdateStatus(stage, 40));
+        Assert.Equal((shown, enabled, progress, failed), (_rig.Main.HasUpdate, _rig.Main.CanInstallUpdate, _rig.Main.IsDownloadingUpdate, _rig.Main.UpdateFailed));
+        Assert.Equal(40, _rig.Main.UpdateProgress);
     }
 }

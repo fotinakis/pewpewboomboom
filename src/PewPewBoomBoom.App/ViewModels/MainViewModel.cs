@@ -1,4 +1,5 @@
 using PewPewBoomBoom.Core;
+using PewPewBoomBoom.Core.Updates;
 
 namespace PewPewBoomBoom.App.ViewModels;
 
@@ -10,11 +11,13 @@ public sealed class MainViewModel : ObservableObject
     private bool _showAux = true;
     private bool _routingAvailable = true;
     private BalanceView? _balance;
+    private UpdateStatus _update = UpdateStatus.None;
 
-    public MainViewModel(Action<Func<MixerSettings, MixerSettings>> edit, IStartupRegistration startup)
+    public MainViewModel(Action<Func<MixerSettings, MixerSettings>> edit, IStartupRegistration startup, Action installUpdate)
     {
         _edit = edit;
         _startup = startup;
+        InstallUpdate = new Command(installUpdate);
         Channels = [.. Core.Channels.All.Select(id => new ChannelViewModel(id, edit))];
     }
 
@@ -64,6 +67,28 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>0 is all game, 100 is all chat.</summary>
     public double BalancePosition => (_balance?.Position ?? 0.5) * 100;
+
+    public Command InstallUpdate { get; }
+
+    public bool HasUpdate => _update.Stage != UpdateStage.None;
+
+    public bool CanInstallUpdate => _update.Stage is UpdateStage.Available or UpdateStage.Failed;
+
+    public bool IsDownloadingUpdate => _update.Stage == UpdateStage.Downloading;
+
+    public bool UpdateFailed => _update.Stage == UpdateStage.Failed;
+
+    public double UpdateProgress => _update.Progress;
+
+    public void ShowUpdate(UpdateStatus status)
+    {
+        _update = status;
+        Notify(nameof(HasUpdate));
+        Notify(nameof(CanInstallUpdate));
+        Notify(nameof(IsDownloadingUpdate));
+        Notify(nameof(UpdateFailed));
+        Notify(nameof(UpdateProgress));
+    }
 
     public void Update(MixerView view)
     {

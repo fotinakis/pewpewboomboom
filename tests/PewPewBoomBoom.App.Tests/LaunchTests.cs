@@ -12,7 +12,7 @@ public class LaunchOptionsTests
         var options = LaunchOptions.Parse([]);
         Assert.EndsWith(@"PewPewBoomBoom\settings.json", options.SettingsPath, StringComparison.Ordinal);
         Assert.EndsWith(@"PewPewBoomBoom\settings.log", options.LogPath, StringComparison.Ordinal);
-        Assert.False(options.StartInTray);
+        Assert.Equal(WindowStart.Open, options.Window);
     }
 
     [Fact]
@@ -20,7 +20,18 @@ public class LaunchOptionsTests
     {
         var options = LaunchOptions.Parse(["--background", "--settings", @"C:\x\s.json"]);
         Assert.Equal(@"C:\x\s.json", options.SettingsPath);
-        Assert.True(options.StartInTray);
+        Assert.Equal(WindowStart.Tray, options.Window);
+        Assert.Equal(WindowStart.Minimized, LaunchOptions.Parse(["--minimized"]).Window);
+    }
+
+    [Theory]
+    [InlineData(WindowStart.Open)]
+    [InlineData(WindowStart.Minimized)]
+    [InlineData(WindowStart.Tray)]
+    public void An_update_keeps_the_settings_and_the_chosen_window(WindowStart window)
+    {
+        var options = LaunchOptions.Parse(LaunchOptions.ForRestart(["--background", "--settings", @"C:\x\s.json"], window));
+        Assert.Equal(new LaunchOptions(@"C:\x\s.json", window), options);
     }
 
     [Fact]
@@ -35,7 +46,7 @@ public class StartupRegistrationTests
         var path = $@"Software\PewPewBoomBoomTests\{Guid.NewGuid():N}";
         try
         {
-            var startup = new StartupRegistration(@"C:\Apps\Pew Pew.exe", path);
+            var startup = new StartupRegistration(@"C:\Apps\Pew Pew.exe", keyPath: path);
             Assert.False(startup.IsEnabled);
 
             startup.IsEnabled = true;
@@ -52,6 +63,27 @@ public class StartupRegistrationTests
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(@"Software\PewPewBoomBoomTests", throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void Refresh_moves_an_existing_entry_to_this_copy_and_adds_none()
+    {
+        var path = $@"Software\PewPewBoomBoomTests-{Guid.NewGuid():N}";
+        try
+        {
+            var installed = new StartupRegistration(@"C:\New\App.exe", keyPath: path);
+            installed.Refresh();
+            Assert.False(installed.IsEnabled);
+
+            new StartupRegistration(@"C:\Old\App.exe", keyPath: path).IsEnabled = true;
+            installed.Refresh();
+            using var key = Registry.CurrentUser.OpenSubKey(path);
+            Assert.Equal("\"C:\\New\\App.exe\" --background", key!.GetValue("PewPewBoomBoom"));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
         }
     }
 }
@@ -97,6 +129,20 @@ public class ErrorLogTests
         {
             folder.Delete(recursive: true);
         }
+    }
+}
+
+public class AppIdentityTests
+{
+    [Fact]
+    public void Updates_come_from_the_apps_own_releases_and_key()
+    {
+        var identity = AppIdentity.Current;
+        Assert.Equal("PewPewBoomBoom", identity.Id);
+        Assert.Equal("https://github.com/fotinakis/pewpewboomboom/releases", identity.Releases.AbsoluteUri);
+        Assert.DoesNotContain("PRIVATE", identity.ReleaseKey, StringComparison.Ordinal);
+        using var key = identity.OpenReleaseKey();
+        Assert.Equal(256, key.KeySize);
     }
 }
 

@@ -25,6 +25,13 @@
           </ContextMenu>
         </Button.ContextMenu>
       </Button>
+      <Grid DockPanel.Dock="Right" Margin="0,0,8,0" Visibility="{Binding HasUpdate, Converter={StaticResource VisibleWhen}}">
+        <Button Content="Update" Style="{DynamicResource UpdateButton}" Command="{Binding InstallUpdate}" IsEnabled="{Binding CanInstallUpdate}" />
+        <ProgressBar Style="{DynamicResource UpdateProgress}" VerticalAlignment="Bottom" Margin="6,0,6,3" Maximum="100" Value="{Binding UpdateProgress, Mode=OneWay}"
+                     Visibility="{Binding IsDownloadingUpdate, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Update progress" />
+      </Grid>
+      <TextBlock DockPanel.Dock="Right" Text="Update failed" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}"
+                 Visibility="{Binding UpdateFailed, Converter={StaticResource VisibleWhen}}" />
       <TextBlock Text="PewPewBoomBoom" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
       <TextBlock Text="Routing unavailable" Margin="16,2,0,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}">
         <TextBlock.Style>

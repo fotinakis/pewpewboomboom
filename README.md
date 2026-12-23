@@ -19,13 +19,36 @@ dotnet run --project src/PewPewBoomBoom.App
 
 Settings and the error log are in `%APPDATA%\PewPewBoomBoom`. Use `--settings <path>` to keep them somewhere else.
 
-## Share
+## Install and update
+
+Friends run the `Setup.exe` from the [latest release](https://github.com/fotinakis/pewpewboomboom/releases/latest). It needs nothing installed and no admin rights. It isn't signed for Windows, so Windows warns the first time.
+
+The installed app looks for a new release when it starts and every few hours. When there is one, an **Update** button appears. Settings are kept. The app only installs releases signed with the release key. See [ADR 2](adrs/0002-signed-updates.md).
+
+Only installed copies update themselves. A copy built from source doesn't.
+
+## Push
 
 ```powershell
-dotnet publish src/PewPewBoomBoom.App -p:PublishProfile=Standalone
+./scripts/push.ps1
 ```
 
-This makes one file, `artifacts/standalone/PewPewBoomBoom.exe`, for 64-bit Windows. It needs nothing installed. It isn't signed, so Windows warns the first time it is opened.
+This runs the tests and pushes `main`. It stops if a test fails or something isn't committed.
+
+## Release
+
+```powershell
+./scripts/release.ps1 1.2.3 --notes "What changed"
+```
+
+This pushes, then builds, signs and publishes the release on GitHub, and downloads it again to check it. It needs the GitHub CLI, the release key and a public repository. Add `--rehearse` to build and sign without pushing or publishing.
+
+The release key is in `%USERPROFILE%\.pewpewboomboom`, readable only by your Windows account. Without it, installed copies can't be updated, so keep a backup and its passphrase somewhere else:
+
+```powershell
+./scripts/key.ps1 backup D:\release-key-backup.pem
+./scripts/key.ps1 restore D:\release-key-backup.pem
+```
 
 ## Test
 
@@ -40,7 +63,9 @@ Some tests use the PC's real sound devices. They play silence.
 * **Core**: decides what to change. Pure and independent of Windows. See the [ADRs](adrs).
 * **Windows**: reads and changes Windows audio.
 * **Headset support**: optional, behind a generic interface.
+* **Updates**: finds and installs signed releases.
 * **App**: the window and tray icon.
+* **Release**: the tool behind the scripts.
 
 ## License
 
