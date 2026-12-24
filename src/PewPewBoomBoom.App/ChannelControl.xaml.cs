@@ -17,6 +17,15 @@ public partial class ChannelControl : UserControl
 
     private static T Row<T>(object sender) => (T)((FrameworkElement)sender).DataContext;
 
+    /// <summary>Lets the device list grow until the slider is at its smallest. A longer list scrolls.</summary>
+    private void OnColumnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var rows = Rows.RowDefinitions;
+        var frame = Column.Padding.Top + Column.Padding.Bottom + Column.BorderThickness.Top + Column.BorderThickness.Bottom;
+        var others = rows[0].ActualHeight + rows[2].MinHeight + rows[3].ActualHeight + rows[4].ActualHeight;
+        DeviceArea.MaxHeight = Math.Max(0, Column.ActualHeight - frame - others);
+    }
+
     private void OnMenuClick(object sender, RoutedEventArgs e)
     {
         var button = (Button)sender;

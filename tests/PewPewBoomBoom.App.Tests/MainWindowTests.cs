@@ -65,7 +65,7 @@ public class MainWindowTests
             using (var context = visual.RenderOpen())
             {
                 context.DrawRectangle(window.Background, null, bounds);
-                context.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None }, null, new Rect(16, 10, root.ActualWidth, root.ActualHeight));
+                context.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds }, null, bounds);
             }
 
             var bitmap = new RenderTargetBitmap((int)bounds.Width * 3 / 2, (int)bounds.Height * 3 / 2, 144, 144, PixelFormats.Pbgra32);
@@ -169,28 +169,112 @@ public class MainWindowTests
         "expanded",
         rig => rig.Main.Game.IsExpanded = true);
 
-    [Fact]
-    public void Show_less_stays_where_Show_all_was_with_many_devices() => WithWindow(
+    [Theory]
+    [InlineData(900, 740)]
+    [InlineData(1160, 900)]
+    [InlineData(1700, 1200)]
+    public void Show_less_stays_in_place_while_a_long_list_scrolls(double width, double height) => WithWindow(
         (window, rig) =>
         {
+            Resize(window, width, height);
             var game = Find<ChannelControl>(window).First(c => c.DataContext == rig.Main.Game);
             var expander = Find<ToggleButton>(game).First(b => b.Name == "Expander");
-            double Position() => expander.TranslatePoint(default, game).Y;
             var scroller = Find<ScrollViewer>(game).First();
-            var before = Position();
+            var sliderBefore = Top(Named<Slider>(window, "Game volume"), window);
 
             expander.IsChecked = true;
             Sta.Settle();
             Assert.True(scroller.ScrollableHeight > 0);
-            Assert.Equal(before, Position());
+            var position = Top(expander, window);
+            AssertTidy(window);
 
             scroller.ScrollToBottom();
             Sta.Settle();
-            Save(window, "many-devices");
-            Assert.Equal(before, Position());
+            Save(window, $"many-devices-{width}");
+            Assert.Equal(position, Top(expander, window));
             Assert.True(expander.IsVisible);
+
+            expander.IsChecked = false;
+            Sta.Settle();
+            Assert.Equal(sliderBefore, Top(Named<Slider>(window, "Game volume"), window), 1.0);
         },
-        prepare: rig => rig.Show(Channel(ChannelId.Game, [.. Outputs, .. Enumerable.Range(1, 10).Select(i => Device($"Hidden {i}", hidden: true))])));
+        prepare: rig => rig.Show(Channel(ChannelId.Game, [.. Outputs, .. Enumerable.Range(1, 20).Select(i => Device($"Hidden {i}", hidden: true))])));
+
+    [Theory]
+    [InlineData(900, 740)]
+    [InlineData(1160, 900)]
+    [InlineData(1700, 1200)]
+    public void Short_device_lists_leave_no_gap(double width, double height) => WithWindow(
+        (window, _) =>
+        {
+            Resize(window, width, height);
+            Save(window, $"few-devices-{width}");
+            AssertTidy(window);
+            foreach (var channel in Find<ChannelControl>(window))
+            {
+                var slider = Find<Slider>(channel).First();
+                Assert.InRange(Top(slider, window) - Bottom(Find<ToggleButton>(channel).First(b => b.Name == "Expander"), window), 0, 20);
+            }
+        },
+        prepare: rig => rig.Show(null, true, true, [.. Channels.All.Select(id => Channel(id, [Device("USB DAC with a very long name", available: false), Device("Speakers", inUse: true), Device("TV", hidden: true)]))]));
+
+    [Fact]
+    public void An_open_long_list_shrinks_with_the_window() => WithWindow(
+        (window, rig) =>
+        {
+            Resize(window, 1700, 1200);
+            rig.Main.Game.IsExpanded = true;
+            Sta.Settle();
+            Resize(window, 900, 740);
+            AssertTidy(window);
+        },
+        prepare: rig => rig.Show(Channel(ChannelId.Game, [.. Outputs, .. Enumerable.Range(1, 20).Select(i => Device($"Hidden {i}", hidden: true))])));
+
+    [Fact]
+    public void A_hidden_Aux_with_many_devices_leaves_no_gap() => WithWindow(
+        (window, rig) =>
+        {
+            double Slider() => Top(Named<Slider>(window, "Master volume"), window);
+            var before = Slider();
+            rig.Main.ShowAux = false;
+            Sta.Settle();
+            Assert.True(Slider() < before - 100);
+            AssertTidy(window);
+        },
+        prepare: rig => rig.Show(null, true, true, Channel(ChannelId.Master, [Device("Speakers", inUse: true)]), Channel(ChannelId.Aux, [.. Enumerable.Range(1, 6).Select(i => Device($"Output {i}"))])));
+
+    private static void Resize(Window window, double width, double height)
+    {
+        window.Width = width;
+        window.Height = height;
+        Sta.Settle();
+    }
+
+    private static double Top(FrameworkElement element, Window window) => element.TranslatePoint(default, window).Y;
+
+    private static double Bottom(FrameworkElement element, Window window) => Top(element, window) + element.ActualHeight;
+
+    /// <summary>Sliders line up and stay usable, rows are equally tall, and Show all follows its list.</summary>
+    private static void AssertTidy(Window window)
+    {
+        var channels = Find<ChannelControl>(window).Where(c => c.IsVisible).ToList();
+        var sliders = channels.Select(c => Find<Slider>(c).First()).ToList();
+        Assert.All(sliders, s => Assert.Equal(Top(sliders[0], window), Top(s, window), 1.0));
+        Assert.All(sliders, s => Assert.True(s.ActualHeight >= 90, $"{s.ActualHeight}"));
+        Assert.All(channels.SelectMany(Find<Grid>).Where(g => g.Name == "Device"), row => Assert.Equal(46, row.ActualHeight, 1.0));
+        Assert.All(channels, channel =>
+        {
+            var scroller = Find<ScrollViewer>(channel).First();
+            var expander = Find<ToggleButton>(channel).First(b => b.Name == "Expander");
+            if (expander.IsVisible)
+            {
+                Assert.Equal(Bottom(scroller, window), Top(expander, window), 1.0);
+                Assert.True(Bottom(expander, window) <= Top(Find<Slider>(channel).First(), window));
+            }
+
+            Assert.True(Bottom(channel, window) <= window.ActualHeight);
+        });
+    }
 
     [Fact]
     public void The_dots_open_the_device_menu() => WithWindow((window, rig) =>

@@ -54,7 +54,8 @@
       </TextBlock>
     </DockPanel>
 
-    <UniformGrid Grid.Row="1" Rows="1" Margin="-5,0">
+    <!-- The columns share the height of the longest device list, so the sliders line up. -->
+    <UniformGrid Grid.Row="1" Rows="1" Margin="-5,0" Grid.IsSharedSizeScope="True">
       <local:ChannelControl Margin="5,0" DataContext="{Binding Master}" />
       <local:ChannelControl Margin="5,0" DataContext="{Binding Game}" />
       <local:ChannelControl Margin="5,0" DataContext="{Binding Chat}" />
