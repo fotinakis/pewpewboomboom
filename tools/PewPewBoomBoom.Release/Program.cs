@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using PewPewBoomBoom.Release;
 using PewPewBoomBoom.Updates;
 
@@ -15,6 +14,7 @@ try
     var settings = new ReleaseSettings(root, "PewPewBoomBoom", "fotinakis/pewpewboomboom");
     var keys = new SigningKeyStore(SigningKeyStore.DefaultPath);
     var publisher = new Publisher(settings, new CommandRunner(root), keys, DownloadLatestAsync, Console.WriteLine);
+    var prompt = new PassphrasePrompt(() => Console.ReadKey(intercept: true), ClipboardText.Read, Console.Write);
     switch (line.Job)
     {
         case Job.Push:
@@ -30,21 +30,16 @@ try
             Console.WriteLine($"Created {SigningKeyStore.DefaultPath}. Back it up with: scripts/key.ps1 backup <file>");
             break;
         case Job.BackUpKey:
-            var passphrase = ReadPassphrase("New passphrase: ");
-            if (passphrase.Length < 12 || passphrase != ReadPassphrase("Again: "))
-            {
-                throw new ReleaseException("Use the same passphrase twice, with at least 12 characters.");
-            }
-
+            var backup = keys.Backup(prompt.ReadTwice());
             using (var file = new StreamWriter(new FileStream(line.Value, FileMode.CreateNew)))
             {
-                file.Write(keys.Backup(passphrase));
+                file.Write(backup);
             }
 
             Console.WriteLine($"Saved {Path.GetFullPath(line.Value)}");
             break;
         case Job.RestoreKey:
-            keys.Restore(File.ReadAllText(line.Value), ReadPassphrase("Passphrase: "), File.ReadAllText(settings.PublicKeyPath));
+            keys.Restore(File.ReadAllText(line.Value), prompt.Read("Passphrase: "), File.ReadAllText(settings.PublicKeyPath));
             Console.WriteLine($"Restored {SigningKeyStore.DefaultPath}");
             break;
     }
@@ -74,24 +69,4 @@ static async Task<string> DownloadLatestAsync(ReleaseSettings settings)
     {
         File.Delete(file);
     }
-}
-
-static string ReadPassphrase(string prompt)
-{
-    Console.Write(prompt);
-    var text = new StringBuilder();
-    while (Console.ReadKey(intercept: true) is { Key: not ConsoleKey.Enter } key)
-    {
-        if (key.Key == ConsoleKey.Backspace)
-        {
-            text.Length = Math.Max(0, text.Length - 1);
-        }
-        else if (!char.IsControl(key.KeyChar))
-        {
-            text.Append(key.KeyChar);
-        }
-    }
-
-    Console.WriteLine();
-    return text.ToString();
 }
