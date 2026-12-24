@@ -5,7 +5,7 @@ namespace PewPewBoomBoom.Core;
 
 /// <summary>
 /// Runs a <see cref="MixerEngine"/> on its own thread. It wakes for user actions and Windows or device changes,
-/// and checks on a slow timer in case something was missed.
+/// and checks on a slow timer in case something was missed. A turning dial takes a shorter path.
 /// </summary>
 public sealed class MixerHost : IDisposable
 {
@@ -24,6 +24,7 @@ public sealed class MixerHost : IDisposable
     private readonly BlockingCollection<Action<MixerEngine>?> _work = [];
     private readonly Thread _thread;
     private int _wakePending;
+    private int _audioChanged;
     private MixerView? _last;
 
     /// <param name="createAudio">Called on the mixer's thread, which then owns the result.</param>
@@ -67,6 +68,12 @@ public sealed class MixerHost : IDisposable
         }
     }
 
+    private void WakeForAudio()
+    {
+        Interlocked.Exchange(ref _audioChanged, 1);
+        Wake();
+    }
+
     private void Wake()
     {
         if (Interlocked.Exchange(ref _wakePending, 1) == 0)
@@ -105,7 +112,7 @@ public sealed class MixerHost : IDisposable
             {
                 using var audio = _createAudio();
                 var engine = new MixerEngine(audio, settings, _extras);
-                audio.Changed += Wake;
+                audio.Changed += WakeForAudio;
                 try
                 {
                     RunEngine(engine, ref saved);
@@ -113,7 +120,7 @@ public sealed class MixerHost : IDisposable
                 finally
                 {
                     settings = engine.Settings;
-                    audio.Changed -= Wake;
+                    audio.Changed -= WakeForAudio;
                 }
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -141,11 +148,19 @@ public sealed class MixerHost : IDisposable
         var followUp = new Stopwatch();
         var unsaved = new Stopwatch();
         var failures = 0;
+        var sinceFullPass = new Stopwatch();
+        var onlyAddOnChanged = false;
         while (failures < FailuresBeforeReopening)
         {
             try
             {
-                var view = engine.Reconcile();
+                var view = onlyAddOnChanged && sinceFullPass.Elapsed < IdleInterval ? engine.FollowDial() : null;
+                if (view is null)
+                {
+                    sinceFullPass.Restart();
+                    view = engine.Reconcile();
+                }
+
                 failures = 0;
                 if (engine.MovedSound)
                 {
@@ -168,8 +183,10 @@ public sealed class MixerHost : IDisposable
 
             var following = followUp.IsRunning && followUp.Elapsed < FollowUpDuration;
             var wait = following ? FollowUpInterval : unsaved.IsRunning ? SaveDelay : IdleInterval;
+            onlyAddOnChanged = false;
             if (_work.TryTake(out var action, wait))
             {
+                onlyAddOnChanged = !following;
                 do
                 {
                     if (action is null)
@@ -179,9 +196,15 @@ public sealed class MixerHost : IDisposable
                     else
                     {
                         action(engine);
+                        onlyAddOnChanged = false;
                     }
                 }
                 while (_work.TryTake(out action));
+
+                if (Interlocked.Exchange(ref _audioChanged, 0) == 1)
+                {
+                    onlyAddOnChanged = false;
+                }
             }
 
             if (!ReferenceEquals(engine.Settings, saved) && (unsaved.Elapsed >= SaveDelay || _work.IsCompleted))

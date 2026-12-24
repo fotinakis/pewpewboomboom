@@ -111,6 +111,35 @@ public class MixerEngineTests
     }
 
     [Fact]
+    public void A_turning_dial_sets_levels_without_reading_Windows_again()
+    {
+        _audio.CaptureError = new InvalidOperationException("Must not read.");
+        foreach (var game in new[] { 0.5, 0.2, 1 })
+        {
+            Power(true, game);
+            var view = _engine.FollowDial();
+            Assert.Equal(_engine.Settings[ChannelId.Master].Volume * _engine.Settings[ChannelId.Game].Volume * game, _audio.App("game.exe").Volume, 3);
+            Assert.Equal(new BalanceView(true, 0.5 + ((1 - game) / 2)), view!.Balance);
+        }
+
+        _audio.Log.Clear();
+        _engine.FollowDial();
+        Assert.Empty(_audio.Log);
+    }
+
+    [Fact]
+    public void Anything_besides_the_dial_needs_a_full_pass()
+    {
+        Assert.Null(new MixerEngine(_audio, _engine.Settings, [_extras]).FollowDial());
+        Power(false);
+        Assert.Null(_engine.FollowDial());
+        Power(true);
+        Assert.NotNull(_engine.FollowDial());
+        _engine.Edit(s => SettingsEditor.SetVolume(s, ChannelId.Game, 0.5));
+        Assert.Null(_engine.FollowDial());
+    }
+
+    [Fact]
     public void Works_with_no_add_ons_and_a_plain_unplug()
     {
         var engine = new MixerEngine(_audio, _engine.Settings);

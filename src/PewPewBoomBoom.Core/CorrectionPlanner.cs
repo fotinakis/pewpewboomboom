@@ -17,7 +17,7 @@ public static class CorrectionPlanner
             .. Routes(snapshot, managed, settings, targets),
         ];
 
-    private static IEnumerable<Correction> SessionLevels(
+    public static IEnumerable<SetSessionLevel> SessionLevels(
         IReadOnlyList<AudioSession> managed, MixerSettings settings, IReadOnlyDictionary<ChannelId, string?> targets, BalanceDial? dial)
     {
         foreach (var session in managed)

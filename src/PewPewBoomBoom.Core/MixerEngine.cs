@@ -12,6 +12,7 @@ public sealed class MixerEngine
     private readonly CorrectionLimiter _limiter;
     private readonly MicMuteFollower _micMute = new();
     private readonly StuckAppDetector _stuckApps;
+    private Pass? _last;
 
     public MixerEngine(IAudioSystem audio, MixerSettings settings, IEnumerable<IDeviceExtras>? extras = null, TimeProvider? time = null)
     {
@@ -37,6 +38,7 @@ public sealed class MixerEngine
 
     public MixerView Reconcile()
     {
+        _last = null;
         var snapshot = _audio.Capture();
         List<DeviceExtraState> extras = [.. _extras.SelectMany(e => e.States)];
         var managed = AppSessions.Managed(snapshot, _companions);
@@ -49,7 +51,8 @@ public sealed class MixerEngine
         Settings = _micMute.Follow(Settings, snapshot.Devices.FirstOrDefault(d => d.Id == targets[ChannelId.Mic]));
 
         MovedSound = false;
-        foreach (var correction in CorrectionPlanner.Plan(snapshot, managed, Settings, targets, DeviceAvailability.ActiveDial(extras)))
+        var corrections = CorrectionPlanner.Plan(snapshot, managed, Settings, targets, DeviceAvailability.ActiveDial(extras));
+        foreach (var correction in corrections)
         {
             Apply(correction);
         }
@@ -58,7 +61,44 @@ public sealed class MixerEngine
 
         // Without routing, no app can be moved and a restart wouldn't help.
         var stuck = snapshot.ProcessDevices is null ? new HashSet<string>() : _stuckApps.Update(apps, Settings, targets);
-        return MixerViewBuilder.Build(Settings, available, targets, extras, apps, stuck, snapshot.ProcessDevices is not null);
+        var view = MixerViewBuilder.Build(Settings, available, targets, extras, apps, stuck, snapshot.ProcessDevices is not null);
+        _last = new Pass(Settings, extras, AfterLevels(managed, corrections.OfType<SetSessionLevel>()), targets, view);
+        return view;
+    }
+
+    /// <summary>
+    /// Applies a moved dial to the sessions found by the last <see cref="Reconcile"/>. Reading all of Windows audio
+    /// takes too long to repeat for every step of a turning dial.
+    /// </summary>
+    /// <returns>Null when more than the dial changed, so a <see cref="Reconcile"/> is needed.</returns>
+    public MixerView? FollowDial()
+    {
+        List<DeviceExtraState> extras = [.. _extras.SelectMany(e => e.States)];
+        if (_last is not { } last
+            || !ReferenceEquals(last.Settings, Settings)
+            || !extras.Select(WithoutDial).SequenceEqual(last.Extras.Select(WithoutDial)))
+        {
+            return null;
+        }
+
+        MovedSound = false;
+        List<SetSessionLevel> levels = [.. CorrectionPlanner.SessionLevels(last.Sessions, Settings, last.Targets, DeviceAvailability.ActiveDial(extras))];
+        foreach (var level in levels)
+        {
+            Apply(level);
+        }
+
+        var view = last.View with { Balance = MixerViewBuilder.Balance(extras) };
+        _last = last with { Extras = extras, Sessions = AfterLevels(last.Sessions, levels), View = view };
+        return view;
+    }
+
+    private static DeviceExtraState WithoutDial(DeviceExtraState state) => state with { Dial = null };
+
+    private static List<AudioSession> AfterLevels(IEnumerable<AudioSession> sessions, IEnumerable<SetSessionLevel> levels)
+    {
+        var changed = levels.ToDictionary(l => l.SessionId, l => l.Level);
+        return [.. sessions.Select(s => changed.TryGetValue(s.InstanceId, out var level) ? s with { Volume = level.Volume, IsMuted = level.Muted } : s)];
     }
 
     private void Apply(Correction correction)
@@ -90,4 +130,12 @@ public sealed class MixerEngine
                 break;
         }
     }
+
+    /// <summary>What the last pass found and did.</summary>
+    private sealed record Pass(
+        MixerSettings Settings,
+        IReadOnlyList<DeviceExtraState> Extras,
+        IReadOnlyList<AudioSession> Sessions,
+        IReadOnlyDictionary<ChannelId, string?> Targets,
+        MixerView View);
 }

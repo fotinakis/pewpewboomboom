@@ -12,7 +12,7 @@ public sealed class SteelSeriesExtrasTests : IDisposable
 
     public SteelSeriesExtrasTests()
     {
-        _extras = new SteelSeriesExtras(_port, TimeSpan.FromMilliseconds(5));
+        _extras = new SteelSeriesExtras(_port, new DialPace(TimeSpan.FromMilliseconds(5), TimeSpan.FromMilliseconds(5)));
         _extras.Changed += () => _changed.Release();
     }
 

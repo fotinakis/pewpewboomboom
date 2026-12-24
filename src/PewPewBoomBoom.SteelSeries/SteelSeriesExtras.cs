@@ -4,14 +4,15 @@ namespace PewPewBoomBoom.SteelSeries;
 
 /// <summary>
 /// Reports headset power and the balance dial. The dongle stays connected when the headset is off, so Windows
-/// can't tell, and the headset doesn't announce changes, so it is asked at a steady rate.
+/// can't tell, and the headset doesn't announce changes, so it is asked again and again, at the rate
+/// <see cref="DialPace"/> sets.
 /// </summary>
-public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? pollInterval = null) : IDeviceExtras
+public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, DialPace? pace = null) : IDeviceExtras
 {
     private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(2);
 
-    private readonly TimeSpan _pollInterval = pollInterval ?? TimeSpan.FromMilliseconds(100);
+    private readonly DialPace _pace = pace ?? new DialPace();
     private readonly CancellationTokenSource _stop = new();
     private volatile IReadOnlyList<DeviceExtraState> _states = [];
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -77,6 +78,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? pollI
         var missed = 0;
         while (true)
         {
+            var wait = _pace.Resting;
             try
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
@@ -94,6 +96,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? pollI
 
                 missed = 0;
                 Publish(new DeviceExtraState(port.ContainerId, status.IsPoweredOn, status.Dial));
+                wait = _pace.Next(status.Dial);
             }
             catch (OperationCanceledException) when (!stop.IsCancellationRequested && ++missed < 5)
             {
@@ -101,7 +104,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? pollI
                 _ready.TrySetResult();
             }
 
-            await Task.Delay(_pollInterval, stop).ConfigureAwait(false);
+            await Task.Delay(wait, stop).ConfigureAwait(false);
         }
     }
 

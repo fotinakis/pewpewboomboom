@@ -34,7 +34,7 @@ public static class MixerViewBuilder
         running.Select(app => new AppView(app.Key, app.First().AppName, true, stuck.Contains(app.Key)))
             .Concat(settings.Pins.Where(p => !running.Contains(p.Key)).Select(p => new AppView(p.Key, p.Value.Name, false, false)));
 
-    private static BalanceView? Balance(IReadOnlyCollection<DeviceExtraState> extras)
+    public static BalanceView? Balance(IReadOnlyCollection<DeviceExtraState> extras)
     {
         if (!extras.Any(e => e.Dial is not null))
         {

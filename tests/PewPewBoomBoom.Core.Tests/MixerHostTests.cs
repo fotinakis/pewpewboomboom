@@ -54,6 +54,45 @@ public sealed class MixerHostTests : IDisposable
     }
 
     [Fact]
+    public void Windows_changes_are_seen_while_the_dial_turns()
+    {
+        var headset = Guid.NewGuid();
+        _extras.Set(new DeviceExtraState(headset, true, new BalanceDial(1, 1)));
+        _host.Start();
+        Next();
+        _host.Post(_ =>
+        {
+            _audio.AddDevice("b");
+            _audio.RaiseChanged();
+            _extras.Set(new DeviceExtraState(headset, true, new BalanceDial(1, 0.5)));
+        });
+        var view = Next();
+        Assert.Equal(2, view.Channels[0].Devices.Count);
+        Assert.Equal(0.25, view.Balance!.Position);
+    }
+
+    [Fact]
+    public void A_dial_that_keeps_turning_does_not_hold_up_the_slow_check()
+    {
+        var headset = Guid.NewGuid();
+        _extras.Set(new DeviceExtraState(headset, true, new BalanceDial(1, 1)));
+        _host.Start();
+        Next();
+        _host.Post(_ => _audio.AddDevice("b"));
+        Next();
+        _audio.AddDevice("c");
+        var seen = SpinWait.SpinUntil(
+            () =>
+            {
+                _extras.Set(new DeviceExtraState(headset, true, new BalanceDial(1, Random.Shared.NextDouble())));
+                Thread.Sleep(10);
+                return _views.TryTake(out var view) && view.Channels[0].Devices.Count == 3;
+            },
+            TimeSpan.FromSeconds(8));
+        Assert.True(seen);
+    }
+
+    [Fact]
     public void Keeps_running_after_an_error()
     {
         _audio.CaptureError = new InvalidOperationException("gone");
