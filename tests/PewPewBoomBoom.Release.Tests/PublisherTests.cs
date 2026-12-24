@@ -61,11 +61,20 @@ public sealed class PublisherTests : IDisposable
     }
 
     [Fact]
-    public async Task A_private_repository_stops_a_release()
+    public async Task A_private_release_is_checked_through_the_GitHub_CLI()
     {
         _commands.Answers["gh repo"] = "PRIVATE";
+        _latest = "not asked";
+        await _publisher.ReleaseAsync("1.1.0", "", false);
+        Assert.StartsWith("gh release download v1.1.0 --repo owner/repo", _commands.Ran[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_damaged_private_release_is_reported()
+    {
+        _commands.Answers["gh repo"] = "PRIVATE";
+        _commands.DamagesUploads = true;
         await Assert.ThrowsAsync<ReleaseException>(() => _publisher.ReleaseAsync("1.1.0", "", false));
-        Assert.Empty(_commands.Ran);
     }
 
     [Fact]
@@ -133,6 +142,8 @@ public sealed class PublisherTests : IDisposable
 
         public string? Fails { get; set; }
 
+        public bool DamagesUploads { get; set; }
+
         public string Read(string program, params string[] arguments) => Answers[$"{program} {arguments[0]}"];
 
         public void Run(string program, params string[] arguments)
@@ -150,6 +161,20 @@ public sealed class PublisherTests : IDisposable
                 Directory.CreateDirectory(folder);
                 File.WriteAllBytes(Path.Combine(folder, "App-1.1.0-full.nupkg"), [1, 2, 3]);
                 File.WriteAllBytes(Path.Combine(folder, "App-win-Setup.exe"), [1]);
+            }
+
+            if (arguments is ["release", "download", ..])
+            {
+                var published = Directory.CreateDirectory(arguments[^1]).FullName;
+                foreach (var file in Directory.GetFiles(Path.Combine(published, "..", "packages")))
+                {
+                    File.Copy(file, Path.Combine(published, Path.GetFileName(file)));
+                }
+
+                if (DamagesUploads)
+                {
+                    File.WriteAllBytes(Path.Combine(published, "App-1.1.0-full.nupkg"), [1, 2, 4]);
+                }
             }
         }
     }

@@ -65,23 +65,40 @@ public sealed class Publisher(ReleaseSettings settings, ICommandRunner commands,
             return;
         }
 
-        if (commands.Read("gh", "repo", "view", settings.Repository, "--json", "visibility", "--jq", ".visibility") != "PUBLIC")
-        {
-            throw new ReleaseException($"{settings.Repository} isn't public, so nobody could download the release.");
-        }
-
+        var isPublic = commands.Read("gh", "repo", "view", settings.Repository, "--json", "visibility", "--jq", ".visibility") == "PUBLIC";
         var commit = Push();
         var (files, manifest) = Build(version, key, publicKey);
         Publish(version, notes, commit, files);
 
         say("Downloading the published release to check it");
-        var published = await downloadLatest(settings).ConfigureAwait(false);
+        var published = isPublic ? await downloadLatest(settings).ConfigureAwait(false) : DownloadPrivately(version, publicKey);
         if (published != manifest.Version)
         {
             throw new ReleaseException($"GitHub still offers {published} as the latest release. Check {settings.ReleasesUrl}");
         }
 
         say($"Released {version}: {settings.ReleasesUrl}/tag/v{version}");
+        if (!isPublic)
+        {
+            say($"{settings.Repository} is private. Installed copies can't see this release until the repository is public.");
+        }
+    }
+
+    /// <summary>The app downloads without signing in, which a private repository refuses. This checks the same files through the GitHub CLI.</summary>
+    private string DownloadPrivately(string version, string publicKey)
+    {
+        var folder = Path.Combine(settings.OutputPath, "published");
+        commands.Run("gh", "release", "download", $"v{version}", "--repo", settings.Repository, "--dir", folder);
+        using var trusted = ECDsa.Create();
+        trusted.ImportFromPem(publicKey);
+        var manifest = SignedRelease.Open(File.ReadAllText(Path.Combine(folder, SignedRelease.FileName)), settings.AppId, trusted);
+        var package = Path.Combine(folder, manifest.PackageFile);
+        if (new FileInfo(package).Length != manifest.Size || Hash(package) != manifest.Sha256)
+        {
+            throw new ReleaseException($"The package on GitHub isn't the one that was built. Check {settings.ReleasesUrl}");
+        }
+
+        return manifest.Version;
     }
 
     private void RequireCleanBranch()

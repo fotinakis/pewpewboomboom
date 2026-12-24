@@ -61,10 +61,12 @@ This runs the tests and pushes `main`. It stops if a test fails or something isn
 ### Release
 
 ```powershell
-./scripts/release.ps1 1.2.3 --notes "What changed"
+./scripts/release.ps1 0.2.0 --notes "What changed"
 ```
 
-This pushes, then builds, signs and publishes the release on GitHub, and downloads it again to check it. It needs the GitHub CLI, the release key and a public repository. Add `--rehearse` to build and sign without pushing or publishing.
+This pushes, then builds, signs and publishes the release on GitHub, and downloads it again to check it. It needs the GitHub CLI and the release key. While the repository is private, only people with access to it can download a release, and installed copies can't see it. Add `--rehearse` to build and sign without pushing or publishing.
+
+Versions follow [semantic versioning](https://semver.org) and stay on 0.x until the maintainer decides otherwise. A release with new features raises the middle number, such as 0.2.0. A release with only fixes raises the last one, such as 0.2.1.
 
 The release key is in `%USERPROFILE%\.pewpewboomboom`, readable only by your Windows account. Without it, installed copies can't be updated, so keep a backup and its passphrase somewhere else:
 
