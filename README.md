@@ -2,7 +2,7 @@
 
 A no-frills, no-advertising, no-junk sound mixer for Windows.
 
-Meant for gamers who just want it to work.
+Sane fallbacks when you disconnect your headphones. Meant for gamers who just want it to work.
 
 ![The mixer, with devices, volume and apps for each channel](docs/mixer.png)
 
