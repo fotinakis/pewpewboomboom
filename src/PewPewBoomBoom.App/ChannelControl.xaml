@@ -1,15 +1,15 @@
 <UserControl x:Class="PewPewBoomBoom.App.ChannelControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             AllowDrop="True" DragOver="OnAppDragOver" DragLeave="OnDragLeave" Drop="OnAppDrop">
+             xmlns:local="clr-namespace:PewPewBoomBoom.App">
   <UserControl.Resources>
     <BooleanToVisibilityConverter x:Key="VisibleWhen" />
 
     <DataTemplate x:Key="DeviceTemplate">
-      <Grid x:Name="Device" Margin="0,0,0,6" MinHeight="46" AllowDrop="True" ToolTip="{Binding FullName}" Background="Transparent" Cursor="SizeNS"
-            MouseLeftButtonDown="OnDragStart" MouseMove="OnDeviceDrag" DragOver="OnDeviceDragOver" DragLeave="OnDragLeave" Drop="OnDeviceDrop" PreviewKeyDown="OnDeviceKey">
+      <Grid x:Name="Device" Margin="0,0,0,6" MinHeight="46" ToolTip="{Binding FullName}" Background="Transparent" Cursor="{x:Static local:HandCursors.Open}"
+            MouseLeftButtonDown="OnDevicePress" PreviewKeyDown="OnDeviceKey">
         <Rectangle x:Name="Outline" RadiusX="6" RadiusY="6" Stroke="{StaticResource LineBrush}" StrokeThickness="1.5" />
-        <DockPanel Margin="9,0,2,0">
+        <DockPanel x:Name="Body" Margin="9,0,2,0">
           <Button x:Name="Menu" DockPanel.Dock="Right" Width="26" Height="28" Padding="0" Style="{StaticResource FlatButton}"
                   AutomationProperties.Name="{Binding MenuName}" Click="OnMenuClick">
             <Path Fill="{StaticResource TextBrush}" Data="M0,2 A2,2 0 1 1 4,2 A2,2 0 1 1 0,2 M6,2 A2,2 0 1 1 10,2 A2,2 0 1 1 6,2 M12,2 A2,2 0 1 1 16,2 A2,2 0 1 1 12,2" />
@@ -38,16 +38,23 @@
           <Setter TargetName="Outline" Property="Stroke" Value="Transparent" />
           <Setter TargetName="Label" Property="Foreground" Value="{StaticResource QuietBrush}" />
           <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
+          <Setter TargetName="Device" Property="Cursor" Value="Arrow" />
         </DataTrigger>
         <DataTrigger Binding="{Binding IsInUse}" Value="True">
           <Setter TargetName="Outline" Property="Stroke" Value="{StaticResource AccentBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsHeld}" Value="True">
+          <Setter TargetName="Body" Property="Visibility" Value="Hidden" />
+          <Setter TargetName="Outline" Property="Fill" Value="{StaticResource WindowBrush}" />
+          <Setter TargetName="Outline" Property="Stroke" Value="{StaticResource AccentBrush}" />
+          <Setter TargetName="Outline" Property="StrokeDashArray" Value="3 2" />
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
 
     <DataTemplate x:Key="AppTemplate">
-      <Grid x:Name="Chip" Tag="{Binding DataContext.ShowAux, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,6" Background="Transparent" Cursor="SizeAll" Focusable="True" AutomationProperties.Name="{Binding Name}"
-            FocusVisualStyle="{StaticResource FocusRing}" MouseLeftButtonDown="OnDragStart" MouseMove="OnAppDrag">
+      <Grid x:Name="Chip" Tag="{Binding DataContext.ShowAux, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,6" Background="Transparent" Cursor="{x:Static local:HandCursors.Open}" Focusable="True" AutomationProperties.Name="{Binding Name}"
+            FocusVisualStyle="{StaticResource FocusRing}" MouseLeftButtonDown="OnAppPress">
         <Grid.ContextMenu>
           <ContextMenu>
             <MenuItem Header="Master" Command="{Binding ToMaster}" />
@@ -58,7 +65,7 @@
           </ContextMenu>
         </Grid.ContextMenu>
         <Rectangle x:Name="Outline" RadiusX="6" RadiusY="6" Fill="{StaticResource RaisedBrush}" Stroke="{StaticResource LineBrush}" />
-        <StackPanel Margin="9,5">
+        <StackPanel x:Name="Body" Margin="9,5">
           <TextBlock x:Name="Label" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
           <TextBlock Text="Restart app" FontSize="12" Foreground="{StaticResource WarningBrush}" Visibility="{Binding NeedsRestart, Converter={StaticResource VisibleWhen}}" />
         </StackPanel>
@@ -69,11 +76,30 @@
           <Setter TargetName="Outline" Property="StrokeDashArray" Value="3 2" />
           <Setter TargetName="Label" Property="Foreground" Value="{StaticResource QuietBrush}" />
         </DataTrigger>
+        <DataTrigger Binding="{Binding IsHeld}" Value="True">
+          <Setter TargetName="Body" Property="Visibility" Value="Hidden" />
+          <Setter TargetName="Outline" Property="Fill" Value="{StaticResource WindowBrush}" />
+          <Setter TargetName="Outline" Property="StrokeDashArray" Value="3 2" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsLanding}" Value="True">
+          <Setter TargetName="Outline" Property="Stroke" Value="{StaticResource AccentBrush}" />
+          <Setter TargetName="Outline" Property="StrokeThickness" Value="1.5" />
+        </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
   </UserControl.Resources>
 
-  <Border x:Name="Column" Background="{StaticResource PanelBrush}" BorderBrush="Transparent" BorderThickness="2" CornerRadius="8" Padding="10" SizeChanged="OnColumnSizeChanged">
+  <Border x:Name="Column" Background="{StaticResource PanelBrush}" BorderThickness="2" CornerRadius="8" Padding="10" SizeChanged="OnColumnSizeChanged">
+    <Border.Style>
+      <Style TargetType="Border">
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+    </Border.Style>
     <Grid x:Name="Rows">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
@@ -116,8 +142,8 @@
               <TextBlock Text="{Binding ExpandText}" />
             </StackPanel>
           </ToggleButton>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-          <ItemsControl ItemsSource="{Binding Devices}" ItemTemplate="{StaticResource DeviceTemplate}" Focusable="False" />
+        <ScrollViewer x:Name="DeviceScroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+          <ItemsControl x:Name="DeviceList" ItemsSource="{Binding Devices}" ItemTemplate="{StaticResource DeviceTemplate}" Focusable="False" />
         </ScrollViewer>
       </DockPanel>
 
@@ -133,7 +159,7 @@
         <DockPanel Visibility="{Binding AcceptsApps, Converter={StaticResource VisibleWhen}}">
           <TextBlock DockPanel.Dock="Top" Text="Apps" Margin="2,0,0,6" Foreground="{StaticResource QuietBrush}" />
           <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-            <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppTemplate}" Focusable="False">
+            <ItemsControl x:Name="AppList" ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppTemplate}" Focusable="False">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <WrapPanel />

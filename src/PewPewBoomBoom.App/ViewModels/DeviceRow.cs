@@ -8,6 +8,7 @@ public sealed class DeviceRow : ObservableObject
     private readonly ChannelId _channel;
     private readonly Action<Func<MixerSettings, MixerSettings>> _edit;
     private DeviceView _view;
+    private bool _isHeld;
 
     public DeviceRow(ChannelId channel, DeviceView view, Action<Func<MixerSettings, MixerSettings>> edit)
     {
@@ -49,6 +50,13 @@ public sealed class DeviceRow : ObservableObject
     public bool IsAvailable => _view.IsAvailable;
 
     public bool IsInUse => _view.IsInUse;
+
+    /// <summary>The user is holding this device, and its row is an empty slot.</summary>
+    public bool IsHeld
+    {
+        get => _isHeld;
+        set => Set(ref _isHeld, value);
+    }
 
     public string HideText => IsHidden ? "Show device for this channel" : "Hide device for this channel";
 

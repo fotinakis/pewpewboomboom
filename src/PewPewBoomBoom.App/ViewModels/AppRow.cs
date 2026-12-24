@@ -7,6 +7,8 @@ public sealed class AppRow : ObservableObject
 {
     private readonly Action<Func<MixerSettings, MixerSettings>> _edit;
     private AppView _view;
+    private bool _isHeld;
+    private bool _isLanding;
 
     public AppRow(AppView view, Action<Func<MixerSettings, MixerSettings>> edit)
     {
@@ -18,6 +20,8 @@ public sealed class AppRow : ObservableObject
         ToAux = new Command(() => PinTo(ChannelId.Aux));
     }
 
+    public AppView View => _view;
+
     public string Key => _view.Key;
 
     public string Name => _view.Name;
@@ -25,6 +29,20 @@ public sealed class AppRow : ObservableObject
     public bool IsRunning => _view.IsRunning;
 
     public bool NeedsRestart => _view.NeedsRestart;
+
+    /// <summary>The user is holding this app, and its row is an empty slot.</summary>
+    public bool IsHeld
+    {
+        get => _isHeld;
+        set => Set(ref _isHeld, value);
+    }
+
+    /// <summary>The held app lands in this slot.</summary>
+    public bool IsLanding
+    {
+        get => _isLanding;
+        set => Set(ref _isLanding, value);
+    }
 
     public Command ToMaster { get; }
 
@@ -34,10 +52,15 @@ public sealed class AppRow : ObservableObject
 
     public Command ToAux { get; }
 
-    public void PinTo(ChannelId channel)
+    /// <param name="applied">Called on the mixer's thread as the change is made.</param>
+    public void PinTo(ChannelId channel, Action? applied = null)
     {
         var (key, name) = (Key, Name);
-        _edit(s => SettingsEditor.PinApp(s, key, name, channel));
+        _edit(s =>
+        {
+            applied?.Invoke();
+            return SettingsEditor.PinApp(s, key, name, channel);
+        });
     }
 
     public void Update(AppView view)

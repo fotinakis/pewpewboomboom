@@ -32,7 +32,7 @@ public class MainWindowTests
         Channel(ChannelId.Aux, Outputs, volume: 0.4),
     ];
 
-    private static void WithWindow(Action<MainWindow, Rig> test, string? picture = null, Action<Rig>? prepare = null) => Sta.Run(() =>
+    internal static void WithWindow(Action<MainWindow, Rig> test, string? picture = null, Action<Rig>? prepare = null) => Sta.Run(() =>
     {
         var rig = new Rig();
         rig.Show(new BalanceView(true, 0.5), true, true, Sample(headset: true));
@@ -76,7 +76,7 @@ public class MainWindowTests
         }
     }
 
-    private static IEnumerable<T> Find<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> Find<T>(DependencyObject root) where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {

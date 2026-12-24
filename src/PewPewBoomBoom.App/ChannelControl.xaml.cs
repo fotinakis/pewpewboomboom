@@ -1,19 +1,20 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 using PewPewBoomBoom.App.ViewModels;
 
 namespace PewPewBoomBoom.App;
 
-/// <summary>Draws one channel and turns dragging into view model calls.</summary>
+/// <summary>Draws one channel and passes presses on its rows to the <see cref="DragController"/>.</summary>
 public partial class ChannelControl : UserControl
 {
-    private Point? _dragStart;
+    private (FrameworkElement Item, Point At)? _press;
 
     public ChannelControl() => InitializeComponent();
 
     private ChannelViewModel? Channel => DataContext as ChannelViewModel;
+
+    private DragController? Drags => (Window.GetWindow(this) as MainWindow)?.Drags;
 
     private static T Row<T>(object sender) => (T)((FrameworkElement)sender).DataContext;
 
@@ -41,66 +42,70 @@ public partial class ChannelControl : UserControl
         e.Handled = true;
     }
 
-    private void OnDragStart(object sender, MouseButtonEventArgs e) => _dragStart = e.GetPosition(this);
-
-    private void OnDeviceDrag(object sender, MouseEventArgs e)
+    private void OnDevicePress(object sender, MouseButtonEventArgs e)
     {
         if (!Row<DeviceRow>(sender).IsHidden)
         {
-            Drag(sender, Row<DeviceRow>(sender), e);
+            Press(sender, e);
         }
     }
 
-    private void OnAppDrag(object sender, MouseEventArgs e) => Drag(sender, Row<AppRow>(sender), e);
+    private void OnAppPress(object sender, MouseButtonEventArgs e) => Press(sender, e);
 
-    private void Drag(object sender, object row, MouseEventArgs e)
+    // Capturing from the press on means a fast flick can't leave the row before the drag begins.
+    private void Press(object sender, MouseButtonEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed)
+        var item = (FrameworkElement)sender;
+        _press = (item, e.GetPosition(item));
+        Cursor = HandCursors.Closed;
+        CaptureMouse();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (Drags is not { } drags)
         {
-            _dragStart = null;
+            return;
         }
-        else if (_dragStart is { } start && DragMath.IsDrag(e.GetPosition(this) - start))
+
+        if (_press is { } press && DragMath.IsDrag(e.GetPosition(press.Item) - press.At))
         {
-            _dragStart = null;
-            var element = (FrameworkElement)sender;
-            element.Opacity = 0.5;
-            DragDrop.DoDragDrop(element, new DataObject(row.GetType(), row), DragDropEffects.Move);
-            element.Opacity = 1;
+            _press = null;
+            drags.Begin(this, press.Item, press.At);
+        }
+
+        if (drags.IsHeldBy(this))
+        {
+            drags.MoveTo(e.GetPosition(drags.Surface));
         }
     }
 
-    private void OnDeviceDragOver(object sender, DragEventArgs e)
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
-        // Devices are ordered inside one channel. Anything else is for the column to handle.
-        if (e.Data.GetData(typeof(DeviceRow)) is DeviceRow dragged)
+        base.OnMouseLeftButtonUp(e);
+        _press = null;
+        if (Drags is { } drags && drags.IsHeldBy(this))
         {
-            var target = Row<DeviceRow>(sender);
-            var allowed = dragged.Channel == target.Channel && dragged != target && !target.IsHidden;
-            e.Effects = allowed ? DragDropEffects.Move : DragDropEffects.None;
-            ((FrameworkElement)sender).RenderTransform = allowed ? new TranslateTransform(0, IsBelow(sender, e) ? -3 : 3) : null;
-            e.Handled = true;
+            drags.Drop();
         }
+
+        ReleaseMouseCapture();
     }
 
-    private void OnDeviceDrop(object sender, DragEventArgs e)
+    // Also how Alt+Tab, or a window opening in front, ends a drag.
+    protected override void OnLostMouseCapture(MouseEventArgs e)
     {
-        ((FrameworkElement)sender).RenderTransform = null;
-        if (e.Data.GetData(typeof(DeviceRow)) is DeviceRow dragged)
+        base.OnLostMouseCapture(e);
+        if (e.OriginalSource == this)
         {
-            var target = Row<DeviceRow>(sender);
-            if (dragged.Channel == target.Channel && !target.IsHidden)
+            _press = null;
+            ClearValue(CursorProperty);
+            if (Drags is { } drags && drags.IsHeldBy(this))
             {
-                Channel?.MoveDevice(dragged.Id, target.Id, IsBelow(sender, e));
+                drags.Cancel();
             }
-
-            e.Handled = true;
         }
-    }
-
-    private static bool IsBelow(object sender, DragEventArgs e)
-    {
-        var element = (FrameworkElement)sender;
-        return DragMath.IsBelow(e.GetPosition(element).Y, element.ActualHeight);
     }
 
     private void OnDeviceKey(object sender, KeyEventArgs e)
@@ -108,33 +113,6 @@ public partial class ChannelControl : UserControl
         if (e.KeyboardDevice.Modifiers == ModifierKeys.Alt && e.SystemKey is Key.Up or Key.Down)
         {
             Channel?.MoveDevice(Row<DeviceRow>(sender), e.SystemKey == Key.Up ? -1 : 1);
-            e.Handled = true;
-        }
-    }
-
-    private void OnAppDragOver(object sender, DragEventArgs e)
-    {
-        var allowed = e.Data.GetDataPresent(typeof(AppRow)) && Channel?.AcceptsApps == true;
-        e.Effects = allowed ? DragDropEffects.Move : DragDropEffects.None;
-        Column.BorderBrush = allowed ? (Brush)FindResource("AccentBrush") : Brushes.Transparent;
-        e.Handled = true;
-    }
-
-    private void OnDragLeave(object sender, DragEventArgs e)
-    {
-        Column.BorderBrush = Brushes.Transparent;
-        if (sender != this)
-        {
-            ((FrameworkElement)sender).RenderTransform = null;
-        }
-    }
-
-    private void OnAppDrop(object sender, DragEventArgs e)
-    {
-        Column.BorderBrush = Brushes.Transparent;
-        if (e.Data.GetData(typeof(AppRow)) is AppRow app && Channel is { AcceptsApps: true } channel)
-        {
-            app.PinTo(channel.Id);
             e.Handled = true;
         }
     }

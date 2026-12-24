@@ -62,6 +62,25 @@ public class ChannelViewModelTests
     }
 
     [Fact]
+    public void Older_views_do_not_pull_a_moved_device_back()
+    {
+        var sent = new List<Func<MixerSettings, MixerSettings>>();
+        var game = new ChannelViewModel(ChannelId.Game, sent.Add);
+        string Order() => string.Concat(game.Devices.Select(d => d.Id));
+        var before = Channel(ChannelId.Game, [Device("a"), Device("b")]);
+        game.Update(before);
+
+        game.MoveDevice("a", "b", below: true);
+        Assert.Equal("ba", Order());
+        game.Update(before);
+        Assert.Equal("ba", Order());
+
+        sent[0](_settings);
+        game.Update(before);
+        Assert.Equal("ab", Order());
+    }
+
+    [Fact]
     public void Mute_is_sent_once()
     {
         _game.IsMuted = true;

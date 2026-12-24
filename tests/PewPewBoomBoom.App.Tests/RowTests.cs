@@ -81,6 +81,18 @@ public class AppRowTests
     }
 
     [Fact]
+    public void Pinning_tells_when_it_is_made()
+    {
+        Func<MixerSettings, MixerSettings>? sent = null;
+        var applied = 0;
+        new AppRow(new AppView("game.exe", "Game", true, false), change => sent = change).PinTo(ChannelId.Game, () => applied++);
+
+        Assert.Equal(0, applied);
+        sent!(new MixerSettings());
+        Assert.Equal(1, applied);
+    }
+
+    [Fact]
     public void Updates_show_the_new_state()
     {
         var row = new AppRow(new AppView("a.exe", "A", true, false), _ => { });

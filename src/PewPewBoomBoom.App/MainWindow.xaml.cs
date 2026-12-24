@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Interop;
 using PewPewBoomBoom.App.ViewModels;
 
@@ -17,6 +18,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        Drags = new DragController((FrameworkElement)Content, DragLayer);
         if (Background is System.Windows.Media.SolidColorBrush background)
         {
             TitleBar.Match(this, background.Color);
@@ -24,6 +26,8 @@ public partial class MainWindow : Window
     }
 
     public event Action? QuitRequested;
+
+    public DragController Drags { get; }
 
     /// <summary>Puts the window on the taskbar and leaves the keyboard with the app in use.</summary>
     public void ShowMinimized()
@@ -43,6 +47,17 @@ public partial class MainWindow : Window
         Show();
         WindowPlacement.PutBehind(handle);
         ShowActivated = true;
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && Drags.IsHolding)
+        {
+            Drags.Cancel();
+            e.Handled = true;
+        }
+
+        base.OnPreviewKeyDown(e);
     }
 
     protected override void OnClosing(CancelEventArgs e)

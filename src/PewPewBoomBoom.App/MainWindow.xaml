@@ -102,5 +102,8 @@
         </DockPanel>
       </Grid>
     </Grid>
+
+    <!-- What the user is dragging is drawn here, above everything else. -->
+    <Canvas x:Name="DragLayer" Grid.RowSpan="3" IsHitTestVisible="False" />
   </Grid>
 </Window>

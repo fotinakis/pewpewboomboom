@@ -24,7 +24,7 @@ public static class MixerViewBuilder
                 settings[id].Muted,
                 [.. settings[id].Devices.Select(d => new DeviceView(
                     d.Id, names[id.Flow()][d.Id], d.FullName, d.Enabled, d.Hidden, availableIds.Contains(d.Id), d.Id == targets[id]))],
-                [.. apps[id].OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(a => a.Key, StringComparer.Ordinal)]))],
+                ChannelViewEditor.InOrder(apps[id])))],
             Balance(extras),
             settings.ShowAux,
             routingAvailable);

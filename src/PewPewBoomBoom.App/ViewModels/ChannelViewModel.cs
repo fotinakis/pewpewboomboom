@@ -6,11 +6,14 @@ namespace PewPewBoomBoom.App.ViewModels;
 /// <summary>One column of the mixer.</summary>
 public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, MixerSettings>> edit) : ObservableObject
 {
+    private readonly List<Expected> _expected = [];
     private ChannelView? _view;
+    private Func<ChannelView, ChannelView>? _preview;
     private double _volume;
     private double? _pendingVolume;
     private bool _isMuted;
     private bool _isExpanded;
+    private bool _isDropTarget;
 
     public ChannelId Id { get; } = id;
 
@@ -73,9 +76,21 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
 
     public string ExpandText => IsExpanded ? "Show less" : "Show all";
 
+    /// <summary>A held app lands in this channel.</summary>
+    public bool IsDropTarget
+    {
+        get => _isDropTarget;
+        set => Set(ref _isDropTarget, value);
+    }
+
+    /// <summary>The devices that aren't hidden, in their real order.</summary>
+    public IReadOnlyList<string> VisibleIds => [.. _view?.Devices.Where(d => !d.IsHidden).Select(d => d.Id) ?? []];
+
     public void Update(ChannelView view)
     {
-        _view = view;
+        // Views made before a change are still on their way. Following them would make a dropped item jump back.
+        _expected.RemoveAll(e => e.IsApplied);
+        _view = _expected.Aggregate(view, (v, e) => e.Change(v));
 
         // While the fader is moving, older levels are still on their way back. Following them would make it jump.
         if (_pendingVolume is null || Math.Abs(_pendingVolume.Value - view.Volume) < 0.0001)
@@ -89,23 +104,49 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
 
         Set(ref _isMuted, view.IsMuted, nameof(IsMuted));
         UpdateDevices();
-        CollectionSync.Update(Apps, view.Apps, r => r.Key, a => a.Key, a => new AppRow(a, edit), (r, a) => r.Update(a));
+        UpdateApps();
         Notify(nameof(CanExpand));
     }
 
     /// <summary>Drops a device above or below another in this channel.</summary>
     public void MoveDevice(string deviceId, string targetId, bool below)
     {
-        // The order includes hidden devices, so "below" means before whatever follows the target there.
-        var ids = _view?.Devices.Select(d => d.Id).ToList() ?? [];
-        var index = ids.IndexOf(targetId);
-        if (index < 0)
+        if (_view?.Devices.Any(d => d.Id == targetId) != true)
         {
             return;
         }
 
-        var before = below ? ids.Skip(index + 1).FirstOrDefault(id => id != deviceId) : targetId;
-        edit(s => SettingsEditor.MoveDevice(s, Id, deviceId, before));
+        var before = Before(_view, deviceId, targetId, below);
+        var applied = Expect(v => ChannelViewEditor.MoveDevice(v, deviceId, before));
+        edit(s =>
+        {
+            applied();
+            return SettingsEditor.MoveDevice(s, Id, deviceId, before);
+        });
+    }
+
+    /// <summary>Shows a change without making it. Null goes back to how things are.</summary>
+    public void Preview(Func<ChannelView, ChannelView>? change)
+    {
+        _preview = change;
+        UpdateDevices();
+        UpdateApps();
+    }
+
+    /// <summary>Shows a device above or below another without moving it, or where it is for null.</summary>
+    public void PreviewMove(string deviceId, (string TargetId, bool Below)? place) =>
+        Preview(place is { } p ? v => ChannelViewEditor.MoveDevice(v, deviceId, Before(v, deviceId, p.TargetId, p.Below)) : null);
+
+    /// <summary>Shows a change that has been sent to the mixer, until the mixer shows it.</summary>
+    /// <returns>Call this when the mixer makes the change. Any thread will do.</returns>
+    public Action Expect(Func<ChannelView, ChannelView> change)
+    {
+        var expected = new Expected(change);
+        _expected.Add(expected);
+        _view = _view is null ? null : change(_view);
+        UpdateDevices();
+        UpdateApps();
+        return expected.Apply;
     }
 
     /// <summary>Moves a device one visible place up or down.</summary>
@@ -118,12 +159,37 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         }
     }
 
+    /// <summary>The order includes hidden devices, so "below" means before whatever follows the target there.</summary>
+    private static string? Before(ChannelView view, string deviceId, string targetId, bool below) =>
+        below ? view.Devices.Select(d => d.Id).SkipWhile(id => id != targetId).Skip(1).FirstOrDefault(id => id != deviceId) : targetId;
+
     private void UpdateDevices()
     {
-        if (_view is not null)
+        if (Shown is { } view)
         {
-            var rows = _view.Devices.Where(d => !d.IsHidden).Concat(IsExpanded ? _view.Devices.Where(d => d.IsHidden) : []).ToList();
+            var rows = view.Devices.Where(d => !d.IsHidden).Concat(IsExpanded ? view.Devices.Where(d => d.IsHidden) : []).ToList();
             CollectionSync.Update(Devices, rows, r => r.Id, d => d.Id, d => new DeviceRow(Id, d, edit), (r, d) => r.Update(d));
         }
+    }
+
+    private void UpdateApps()
+    {
+        if (Shown is { } view)
+        {
+            CollectionSync.Update(Apps, view.Apps, r => r.Key, a => a.Key, a => new AppRow(a, edit), (r, a) => r.Update(a));
+        }
+    }
+
+    private ChannelView? Shown => _view is null || _preview is null ? _view : _preview(_view);
+
+    private sealed class Expected(Func<ChannelView, ChannelView> change)
+    {
+        private volatile bool _isApplied;
+
+        public Func<ChannelView, ChannelView> Change { get; } = change;
+
+        public bool IsApplied => _isApplied;
+
+        public void Apply() => _isApplied = true;
     }
 }

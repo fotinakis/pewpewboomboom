@@ -26,6 +26,8 @@
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <Resource Include="Assets\app.ico" />
+    <!-- Drawn in the .svg files next to them. -->
+    <Resource Include="Assets\*.cur" />
     <AssemblyMetadata Include="AppId" Value="$(AppId)" />
     <AssemblyMetadata Include="ReleasesUrl" Value="$(ReleasesUrl)" />
     <AssemblyMetadata Include="IsRelease" Value="$(IsRelease)" />

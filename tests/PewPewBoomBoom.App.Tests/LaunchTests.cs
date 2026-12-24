@@ -207,11 +207,22 @@ public class DragMathTests
         Assert.True(DragMath.IsDrag(new Vector(40, 0)));
     }
 
+    [Theory]
+    [InlineData(-50, 0)]
+    [InlineData(20, 0)]
+    [InlineData(21, 1)]
+    [InlineData(69, 1)]
+    [InlineData(71, 2)]
+    [InlineData(500, 2)]
+    public void A_held_row_lands_in_the_nearest_slot(double top, int slot) => Assert.Equal(slot, DragMath.Slot(top, [40, 60]));
+
     [Fact]
-    public void The_lower_half_is_below()
+    public void A_list_scrolls_only_near_its_edges()
     {
-        Assert.False(DragMath.IsBelow(10, 34));
-        Assert.True(DragMath.IsBelow(24, 34));
+        Assert.Equal(0, DragMath.ScrollStep(100, 200));
+        Assert.True(DragMath.ScrollStep(5, 200) < 0);
+        Assert.True(DragMath.ScrollStep(195, 200) > 0);
+        Assert.Equal(DragMath.ScrollStep(900, 200), DragMath.ScrollStep(800, 200));
     }
 }
 
