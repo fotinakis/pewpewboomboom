@@ -50,8 +50,8 @@ public class SetupRunnerTests
         var result = Runner.Update(() =>
         {
             _setup.Steps.Add("wait");
-            return true;
-        }, Arguments);
+            return Arguments;
+        });
         Assert.Equal(SetupResult.Done, result);
         Assert.Equal(["stage", "wait", "swap", "confirm --background", "drop", "register 1.1.0 False", "clean"], _setup.Steps);
     }
@@ -61,7 +61,7 @@ public class SetupRunnerTests
     {
         _setup.InstalledVersion = New;
         Assert.Equal(SetupResult.Done, Runner.Install(Arguments));
-        Assert.Equal(SetupResult.NewerInstalled, Runner.Update(() => true, Arguments));
+        Assert.Equal(SetupResult.NewerInstalled, Runner.Update(() => Arguments));
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class SetupRunnerTests
     {
         _setup.InstalledVersion = new Version(1, 2, 0);
         Assert.Equal(SetupResult.NewerInstalled, Runner.Install(Arguments));
-        Assert.Equal(SetupResult.NewerInstalled, Runner.Update(() => throw new InvalidOperationException("must not get ready"), Arguments));
+        Assert.Equal(SetupResult.NewerInstalled, Runner.Update(() => throw new InvalidOperationException("must not get ready")));
         Assert.Equal(["clean", "clean"], _setup.Steps);
     }
 
@@ -78,7 +78,7 @@ public class SetupRunnerTests
     {
         _setup.Fails = "stop";
         Assert.Equal(SetupResult.AppStillRunning, Runner.Install(Arguments));
-        Assert.Equal(SetupResult.FailedAndClosed, Runner.Update(() => false, Arguments));
+        Assert.Equal(SetupResult.FailedAndClosed, Runner.Update(() => null));
         Assert.DoesNotContain("swap", _setup.Steps);
     }
 
@@ -86,7 +86,7 @@ public class SetupRunnerTests
     public void A_failed_copy_changes_nothing()
     {
         _setup.Fails = "stage";
-        Assert.Equal(SetupResult.Failed, Runner.Update(() => throw new InvalidOperationException("must not get ready"), Arguments));
+        Assert.Equal(SetupResult.Failed, Runner.Update(() => throw new InvalidOperationException("must not get ready")));
         Assert.Equal(["stage", "clean"], _setup.Steps);
         Assert.Single(_failures);
     }
@@ -95,7 +95,7 @@ public class SetupRunnerTests
     public void A_failed_swap_starts_the_old_version_again()
     {
         _setup.Fails = "swap";
-        Assert.Equal(SetupResult.Failed, Runner.Update(() => true, Arguments));
+        Assert.Equal(SetupResult.Failed, Runner.Update(() => Arguments));
         Assert.Equal(["stage", "swap", "start --failed --background", "clean"], _setup.Steps);
     }
 
@@ -103,7 +103,7 @@ public class SetupRunnerTests
     public void A_version_that_does_not_work_is_replaced_by_the_old_one()
     {
         _setup.Fails = "confirm";
-        Assert.Equal(SetupResult.Failed, Runner.Update(() => true, Arguments));
+        Assert.Equal(SetupResult.Failed, Runner.Update(() => Arguments));
         Assert.Equal(["stage", "swap", "confirm --background", "restore", "start --failed --background", "clean"], _setup.Steps);
     }
 
@@ -121,7 +121,7 @@ public class SetupRunnerTests
     {
         _setup.Fails = "confirm";
         _setup.AlsoFails = "restore";
-        Assert.Equal(SetupResult.Failed, Runner.Update(() => true, Arguments));
+        Assert.Equal(SetupResult.Failed, Runner.Update(() => Arguments));
         Assert.DoesNotContain("drop", _setup.Steps);
         Assert.Contains("start --failed --background", _setup.Steps);
     }
@@ -131,7 +131,7 @@ public class SetupRunnerTests
     {
         _setup.Fails = "confirm";
         _setup.Throws = true;
-        Assert.Equal(SetupResult.Failed, Runner.Update(() => true, Arguments));
+        Assert.Equal(SetupResult.Failed, Runner.Update(() => Arguments));
         Assert.Equal(["stage", "swap", "confirm --background", "restore", "start --failed --background", "clean"], _setup.Steps);
     }
 
@@ -142,14 +142,14 @@ public class SetupRunnerTests
     {
         _setup.Fails = problem;
         _setup.AlsoFails = "start";
-        Assert.Equal(SetupResult.FailedAndClosed, Runner.Update(() => true, Arguments));
+        Assert.Equal(SetupResult.FailedAndClosed, Runner.Update(() => Arguments));
     }
 
     [Fact]
     public void Missing_entries_do_not_undo_a_working_version()
     {
         _setup.Fails = "register";
-        Assert.Equal(SetupResult.Done, Runner.Update(() => true, Arguments));
+        Assert.Equal(SetupResult.Done, Runner.Update(() => Arguments));
         Assert.Single(_failures);
     }
 

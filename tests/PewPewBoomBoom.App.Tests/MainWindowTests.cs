@@ -357,16 +357,26 @@ public class MainWindowTests
         });
 
     [Fact]
-    public void After_an_update_the_window_only_comes_back_in_front_if_it_was_there() => WithWindow((window, _) =>
-    {
-        Assert.False(window.IsActive);
-        Assert.Equal(WindowStart.Minimized, window.StartAfterUpdate);
-        window.Hide();
-        Assert.Equal(WindowStart.Tray, window.StartAfterUpdate);
+    public void An_update_can_find_the_window() => WithWindow((window, _) => Assert.Equal(MainWindow.FixedTitle, window.Title));
 
+    [Fact]
+    public void Can_open_on_the_taskbar_only() => WithWindow((window, _) =>
+    {
+        window.Hide();
         window.ShowMinimized();
         Sta.Settle();
         Assert.Equal(WindowState.Minimized, window.WindowState);
+        Assert.False(window.IsActive);
+    });
+
+    [Fact]
+    public void Can_open_behind_other_windows() => WithWindow((window, _) =>
+    {
+        window.Hide();
+        window.ShowBehind();
+        Sta.Settle();
+        Assert.True(window.IsVisible);
+        Assert.Equal(WindowState.Normal, window.WindowState);
         Assert.False(window.IsActive);
     });
 }

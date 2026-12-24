@@ -35,7 +35,7 @@ public sealed class SetupProgram(AppIdentity identity, string program)
                 app.Run(new SetupWindow(identity.Version, () => Alone(runner => runner.Install(command.AppArguments))));
                 return 0;
             case SetupJob.Update:
-                var result = Alone(runner => runner.Update(() => WaitForOld(command), command.AppArguments));
+                var result = Alone(runner => runner.Update(() => WaitForOld(command)));
                 if (result == SetupResult.FailedAndClosed)
                 {
                     MessageBox.Show("Update failed", identity.Id);
@@ -81,13 +81,15 @@ public sealed class SetupProgram(AppIdentity identity, string program)
         return work(new SetupRunner(folder, host, identity.Version, LaunchOptions.UpdateFailedArgument, _log.Write));
     }
 
-    private static bool WaitForOld(SetupCommand command)
+    /// <returns>What to start the new version with, or null when the old one is still open.</returns>
+    private static IReadOnlyList<string>? WaitForOld(SetupCommand command)
     {
         // Opened before the signal, so the number can't have been given to another process.
         using var old = Process.GetProcessById(command.OldProcess);
         _ = old.Handle;
+        var window = WindowPlacement.Of(old, MainWindow.FixedTitle);
         SignaledProcess.Confirm(command.ReadySignal);
-        return old.WaitForExit(OldAppPatience);
+        return old.WaitForExit(OldAppPatience) ? LaunchOptions.ForRestart(command.AppArguments, window, WindowPlacement.Front) : null;
     }
 
     private bool Uninstall()

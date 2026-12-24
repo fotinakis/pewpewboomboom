@@ -49,7 +49,7 @@ public class UpdateStarterTests
     [Fact]
     public async Task An_updater_that_ends_early_is_a_failure()
     {
-        var starter = new UpdateStarter(() => []);
+        var starter = new UpdateStarter([]);
         await Assert.ThrowsAsync<InvalidOperationException>(() => starter.StartAsync(Path.Combine(Environment.SystemDirectory, "where.exe"), default));
     }
 }

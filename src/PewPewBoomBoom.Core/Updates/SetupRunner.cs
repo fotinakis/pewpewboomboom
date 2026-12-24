@@ -73,8 +73,8 @@ public sealed class SetupRunner(IInstallFolder folder, ISetupHost host, Version 
     });
 
     /// <summary>Takes the place of the version that started this one.</summary>
-    /// <param name="waitForOld">Says that this version is ready, and returns whether the old one has ended.</param>
-    public SetupResult Update(Func<bool> waitForOld, IReadOnlyList<string> arguments) => Run(() =>
+    /// <param name="waitForOld">Says that this version is ready, and waits for the old one to end. Returns the app's arguments, or null when it didn't end.</param>
+    public SetupResult Update(Func<IReadOnlyList<string>?> waitForOld) => Run(() =>
     {
         if (folder.InstalledVersion is not { } installed || installed >= version)
         {
@@ -82,7 +82,7 @@ public sealed class SetupRunner(IInstallFolder folder, ISetupHost host, Version 
         }
 
         folder.Stage();
-        return waitForOld() ? Replace(arguments, addShortcut: false) : SetupResult.FailedAndClosed;
+        return waitForOld() is { } arguments ? Replace(arguments, addShortcut: false) : SetupResult.FailedAndClosed;
     });
 
     private SetupResult Run(Func<SetupResult> work)

@@ -26,17 +26,31 @@ public class LaunchOptionsTests
 
     [Theory]
     [InlineData(WindowStart.Open)]
+    [InlineData(WindowStart.Behind)]
     [InlineData(WindowStart.Minimized)]
     [InlineData(WindowStart.Tray)]
     public void An_update_keeps_the_settings_and_the_chosen_window(WindowStart window)
     {
-        var options = LaunchOptions.Parse(LaunchOptions.ForRestart(["--started", "signal", "--update-failed", "--background", "--settings", @"C:\x\s.json"], window));
-        Assert.Equal(new LaunchOptions(@"C:\x\s.json", window), options);
+        var options = LaunchOptions.Parse(LaunchOptions.ForRestart(["--started", "signal", "--front-after", "7", "--behind", "--minimized", "--update-failed", "--background", "--settings", @"C:\x\s.json"], window, 42));
+        Assert.Equal(new LaunchOptions(@"C:\x\s.json", window, FrontAfter: window == WindowStart.Open ? 42 : null), options);
     }
 
     [Fact]
     public void A_relative_path_still_means_the_same_after_a_restart() =>
-        Assert.Equal(["--settings", Path.GetFullPath("my.json")], LaunchOptions.ForRestart(["--settings", "my.json"], WindowStart.Open));
+        Assert.Equal(["--background", "--settings", Path.GetFullPath("my.json")], LaunchOptions.ForRestart(["--settings", "my.json"], WindowStart.Tray, 0));
+
+    [Theory]
+    [InlineData(null, 7, false, WindowStart.Open)]
+    [InlineData(null, 7, true, WindowStart.Open)]
+    [InlineData(42, 42, false, WindowStart.Open)]
+    [InlineData(42, 0, false, WindowStart.Open)]
+    [InlineData(42, 7, false, WindowStart.Behind)]
+    [InlineData(42, 42, true, WindowStart.Behind)]
+    public void After_an_update_the_window_stays_behind_what_the_user_moved_on_to(int? expected, int front, bool isFullScreenInUse, WindowStart window)
+    {
+        Assert.Equal(window, new LaunchOptions("", WindowStart.Open, FrontAfter: expected).WindowFor(front, isFullScreenInUse));
+        Assert.Equal(WindowStart.Minimized, new LaunchOptions("", WindowStart.Minimized, FrontAfter: expected).WindowFor(front, isFullScreenInUse));
+    }
 
     [Fact]
     public void Reads_what_setup_says()

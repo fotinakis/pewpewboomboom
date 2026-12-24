@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using PewPewBoomBoom.App.Setup;
 using PewPewBoomBoom.App.ViewModels;
@@ -81,13 +82,23 @@ public partial class App : Application
         _host.ViewChanged += view => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => viewModel.Update(view));
         _host.Start();
 
-        if (options.Window == WindowStart.Open)
+        switch (options.WindowFor(WindowPlacement.Front, WindowPlacement.IsFullScreenInUse))
         {
-            ShowWindow();
-        }
-        else if (options.Window == WindowStart.Minimized)
-        {
-            _window.ShowMinimized();
+            case WindowStart.Open:
+                ShowWindow();
+                var handle = new WindowInteropHelper(_window).Handle;
+                if (options.FrontAfter is not null && WindowPlacement.Front != handle)
+                {
+                    WindowPlacement.Raise(handle);
+                }
+
+                break;
+            case WindowStart.Behind:
+                _window.ShowBehind();
+                break;
+            case WindowStart.Minimized:
+                _window.ShowMinimized();
+                break;
         }
 
         // Once Windows has nothing left to do, the window and the tray icon are there.
@@ -139,7 +150,7 @@ public partial class App : Application
             new SignedReleaseSource(_http, identity.Releases, identity.Id, _releaseKey),
             _setup.IsInstalled ? identity.Version : null,
             folder.Downloads,
-            new UpdateStarter(() => Dispatcher.Invoke(() => LaunchOptions.ForRestart(arguments, _window!.StartAfterUpdate))),
+            new UpdateStarter(LaunchOptions.WithFullPaths(arguments)),
             _setup.CleanUp);
         return new UpdateFlow(updater, log.Write, options.UpdateFailed);
     }
