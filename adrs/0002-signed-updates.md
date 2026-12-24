@@ -1,6 +1,6 @@
 # ADR 2: Install only updates signed with a private release key
 
-Status: Accepted
+Status: Superseded by [ADR 3](0003-own-installer-and-updater.md)
 
 Date: 2026-12-23
 

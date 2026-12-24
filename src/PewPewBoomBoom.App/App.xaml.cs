@@ -3,13 +3,13 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Threading;
+using PewPewBoomBoom.App.Setup;
 using PewPewBoomBoom.App.ViewModels;
 using PewPewBoomBoom.Core;
 using PewPewBoomBoom.Core.Updates;
 using PewPewBoomBoom.SteelSeries;
 using PewPewBoomBoom.Updates;
 using PewPewBoomBoom.Windows;
-using Velopack;
 
 namespace PewPewBoomBoom.App;
 
@@ -17,7 +17,11 @@ namespace PewPewBoomBoom.App;
 [SuppressMessage("Design", "CA1001", Justification = "WPF ends the app through OnExit, which disposes everything.")]
 public partial class App : Application
 {
+    /// <summary>How long a new version must run without a problem before the one from before is removed.</summary>
+    private static readonly TimeSpan ProofTime = TimeSpan.FromSeconds(10);
+
     private readonly CancellationTokenSource _closing = new();
+    private readonly SetupProgram _setup = SetupProgram.ForThisApp();
     private SingleInstance? _instance;
     private SteelSeriesExtras? _headset;
     private MixerHost? _host;
@@ -25,30 +29,50 @@ public partial class App : Application
     private MainWindow? _window;
     private HttpClient? _http;
     private ECDsa? _releaseKey;
+    private bool _isBroken;
+    private bool _isConfirmed;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        _instance = SingleInstance.TryAcquire(AppIdentity.Current.Id, () => Dispatcher.BeginInvoke(ShowWindow));
+        var options = LaunchOptions.Parse(e.Args);
+        _instance = SingleInstance.TryAcquire(AppIdentity.Current.Id, () => Dispatcher.BeginInvoke(ShowWindow), () => Dispatcher.BeginInvoke(Shutdown));
         if (_instance is null)
         {
+            ConfirmStart(options);
             Shutdown();
             return;
         }
 
-        var options = LaunchOptions.Parse(e.Args);
         var log = new ErrorLog(options.LogPath);
         DispatcherUnhandledException += (_, args) =>
         {
             log.Write(args.Exception);
             args.Handled = true;
+            _isBroken = true;
+            if (options.StartedSignal is not null && !_isConfirmed)
+            {
+                // Setup is waiting, and brings the old version back.
+                Environment.Exit(1);
+            }
         };
 
         _headset = new SteelSeriesExtras(new HidHeadsetPortFinder());
         _host = new MixerHost(() => new WindowsAudioSystem(), new JsonSettingsStore(options.SettingsPath), [_headset]);
         var startup = StartupRegistration.ForThisApp();
-        var updates = CreateUpdates(e.Args, startup, log);
-        var viewModel = new MainViewModel(change => _host.Post(engine => engine.Edit(change)), startup, () => _ = InstallUpdateAsync(updates));
+        if (_setup.IsInstalled)
+        {
+            startup.Refresh();
+        }
+
+        var updates = CreateUpdates(e.Args, options, log);
+        var viewModel = new MainViewModel(
+            change => _host.Post(engine => engine.Edit(change)),
+            startup,
+            () => _ = InstallUpdateAsync(updates),
+            () => _ = updates.CheckNowAsync(Task.Delay, _closing.Token),
+            canCheckForUpdates: _setup.IsInstalled);
+        viewModel.ShowUpdate(updates.Status);
         updates.Changed += status => Dispatcher.BeginInvoke(() => viewModel.ShowUpdate(status));
         _window = new MainWindow(viewModel);
         _window.QuitRequested += Shutdown;
@@ -66,6 +90,8 @@ public partial class App : Application
             _window.ShowMinimized();
         }
 
+        // Once Windows has nothing left to do, the window and the tray icon are there.
+        Dispatcher.BeginInvoke(() => _ = ProveStartAsync(options), DispatcherPriority.ApplicationIdle);
         _ = Task.Run(() => updates.RunAsync(Task.Delay, _closing.Token));
     }
 
@@ -81,18 +107,41 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private UpdateFlow CreateUpdates(string[] arguments, StartupRegistration startup, ErrorLog log)
+    private async Task ProveStartAsync(LaunchOptions options)
+    {
+        ConfirmStart(options);
+        _isConfirmed = true;
+        if (_setup.IsInstalled)
+        {
+            await Task.Delay(ProofTime, _closing.Token);
+            if (!_isBroken)
+            {
+                await Task.Run(_setup.DropPrevious);
+            }
+        }
+    }
+
+    private static void ConfirmStart(LaunchOptions options)
+    {
+        if (options.StartedSignal is { } signal)
+        {
+            SignaledProcess.Confirm(signal);
+        }
+    }
+
+    private UpdateFlow CreateUpdates(string[] arguments, LaunchOptions options, ErrorLog log)
     {
         var identity = AppIdentity.Current;
         _http = new HttpClient();
         _releaseKey = identity.OpenReleaseKey();
-        var manager = new UpdateManager(new SignedReleaseSource(_http, identity.Releases, identity.Id, _releaseKey));
-        if (manager.IsInstalled)
-        {
-            startup.Refresh();
-        }
-
-        return new UpdateFlow(new VelopackUpdater(manager, () => Dispatcher.Invoke(() => LaunchOptions.ForRestart(arguments, _window!.StartAfterUpdate))), log.Write);
+        using var folder = _setup.Folder();
+        var updater = new Updater(
+            new SignedReleaseSource(_http, identity.Releases, identity.Id, _releaseKey),
+            _setup.IsInstalled ? identity.Version : null,
+            folder.Downloads,
+            new UpdateStarter(() => Dispatcher.Invoke(() => LaunchOptions.ForRestart(arguments, _window!.StartAfterUpdate))),
+            _setup.CleanUp);
+        return new UpdateFlow(updater, log.Write, options.UpdateFailed);
     }
 
     private async Task InstallUpdateAsync(UpdateFlow updates)

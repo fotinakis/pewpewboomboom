@@ -30,8 +30,20 @@ public class LaunchOptionsTests
     [InlineData(WindowStart.Tray)]
     public void An_update_keeps_the_settings_and_the_chosen_window(WindowStart window)
     {
-        var options = LaunchOptions.Parse(LaunchOptions.ForRestart(["--background", "--settings", @"C:\x\s.json"], window));
+        var options = LaunchOptions.Parse(LaunchOptions.ForRestart(["--started", "signal", "--update-failed", "--background", "--settings", @"C:\x\s.json"], window));
         Assert.Equal(new LaunchOptions(@"C:\x\s.json", window), options);
+    }
+
+    [Fact]
+    public void A_relative_path_still_means_the_same_after_a_restart() =>
+        Assert.Equal(["--settings", Path.GetFullPath("my.json")], LaunchOptions.ForRestart(["--settings", "my.json"], WindowStart.Open));
+
+    [Fact]
+    public void Reads_what_setup_says()
+    {
+        var options = LaunchOptions.Parse(["--started", "signal", "--update-failed"]);
+        Assert.Equal(("signal", true), (options.StartedSignal, options.UpdateFailed));
+        Assert.Equal((null, false), (LaunchOptions.Parse([]).StartedSignal, LaunchOptions.Parse([]).UpdateFailed));
     }
 
     [Fact]
@@ -95,15 +107,38 @@ public class SingleInstanceTests
     {
         var name = $"PewPewBoomBoom-{Guid.NewGuid():N}";
         using var shown = new ManualResetEventSlim();
-        using (var first = SingleInstance.TryAcquire(name, shown.Set))
+        using (var first = SingleInstance.TryAcquire(name, shown.Set, () => { }))
         {
             Assert.NotNull(first);
-            Assert.Null(SingleInstance.TryAcquire(name, () => { }));
+            Assert.Null(SingleInstance.TryAcquire(name, () => { }, () => { }));
             Assert.True(shown.Wait(TimeSpan.FromSeconds(5)));
         }
 
-        using var next = SingleInstance.TryAcquire(name, () => { });
+        using var next = SingleInstance.TryAcquire(name, () => { }, () => { });
         Assert.NotNull(next);
+    }
+}
+
+public class StoppingTests
+{
+    private readonly string _name = $"PewPewBoomBoom-{Guid.NewGuid():N}";
+
+    [Fact]
+    public void Setup_waits_until_the_app_has_quit()
+    {
+        Assert.True(SingleInstance.Stop(_name, TimeSpan.Zero));
+        SingleInstance? app = null;
+        app = SingleInstance.TryAcquire(_name, () => { }, () => Task.Delay(300).ContinueWith(_ => app!.Dispose(), TaskScheduler.Default));
+        Assert.True(SingleInstance.Stop(_name, TimeSpan.FromSeconds(10)));
+        using var next = SingleInstance.TryAcquire(_name, () => { }, () => { });
+        Assert.NotNull(next);
+    }
+
+    [Fact]
+    public void Setup_gives_up_on_an_app_that_stays_open()
+    {
+        using var app = SingleInstance.TryAcquire(_name, () => { }, () => { });
+        Assert.False(SingleInstance.Stop(_name, TimeSpan.FromMilliseconds(200)));
     }
 }
 
@@ -140,6 +175,8 @@ public class AppIdentityTests
         var identity = AppIdentity.Current;
         Assert.Equal("PewPewBoomBoom", identity.Id);
         Assert.Equal("https://github.com/fotinakis/pewpewboomboom/releases", identity.Releases.AbsoluteUri);
+        Assert.False(identity.IsRelease);
+        Assert.EndsWith(@"\AppData\Local\Programs\PewPewBoomBoom", identity.InstallPath, StringComparison.Ordinal);
         Assert.DoesNotContain("PRIVATE", identity.ReleaseKey, StringComparison.Ordinal);
         using var key = identity.OpenReleaseKey();
         Assert.Equal(256, key.KeySize);

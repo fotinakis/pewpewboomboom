@@ -27,8 +27,8 @@ Set `PEWPEW_SCREENSHOTS` to a folder to keep pictures of the window from the tes
 * **Core**: decides what to change. Pure and independent of Windows. See the [ADRs](../adrs).
 * **Windows**: reads and changes Windows audio.
 * **Headset support**: optional, behind a generic interface.
-* **Updates**: finds and installs signed releases.
-* **App**: the window and tray icon.
+* **Updates**: downloads signed releases and swaps versions.
+* **App**: the window, the tray icon and the installer.
 * **Release**: the tool behind the scripts.
 
 ## Scripts
@@ -62,8 +62,10 @@ The release key is in `%USERPROFILE%\.pewpewboomboom`, readable only by your Win
 
 ## Updates
 
-The installed app looks for a new release when it starts and every few hours. Settings are kept. It only installs releases signed with the release key. See [ADR 2](../adrs/0002-signed-updates.md). A copy built from source doesn't update itself.
+A release is one program that is the app, its installer and its updater. The installed app looks for a new release when it starts, every few hours, and with **Check for updates** in Settings. It only installs releases signed with the release key, and goes back to the old version if the new one doesn't start. See [ADR 3](../adrs/0003-own-installer-and-updater.md). A copy built from source doesn't install or update itself.
+
+The app is installed in `%LOCALAPPDATA%\Programs\PewPewBoomBoom`. Uninstalling it from Windows' list of installed apps keeps the settings. Problems with installing and updating are in `%APPDATA%\PewPewBoomBoom\setup.log`.
 
 ## Third-party software
 
-The installed app includes [.NET](https://github.com/dotnet/runtime) and [Velopack](https://github.com/velopack/velopack), both under the MIT license. Their license texts are in the app's `licenses` folder.
+The installed app includes [.NET](https://github.com/dotnet/runtime), which is under the MIT license. The license texts are in the app's `licenses` folder.

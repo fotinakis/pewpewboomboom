@@ -21,6 +21,7 @@
           <ContextMenu>
             <MenuItem Header="Start with Windows" IsCheckable="True" IsChecked="{Binding StartWithWindows}" />
             <MenuItem Header="Aux" IsCheckable="True" IsChecked="{Binding ShowAux}" />
+            <MenuItem Header="Check for updates" Command="{Binding CheckForUpdates}" Visibility="{Binding CanCheckForUpdates, Converter={StaticResource VisibleWhen}}" />
             <MenuItem Header="Quit" Click="OnQuitClick" />
           </ContextMenu>
         </Button.ContextMenu>
@@ -32,6 +33,12 @@
       </Grid>
       <TextBlock DockPanel.Dock="Right" Text="Update failed" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}"
                  Visibility="{Binding UpdateFailed, Converter={StaticResource VisibleWhen}}" />
+      <TextBlock DockPanel.Dock="Right" Text="Checking for updates" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource QuietBrush}"
+                 Visibility="{Binding IsCheckingForUpdates, Converter={StaticResource VisibleWhen}}" />
+      <TextBlock DockPanel.Dock="Right" Text="Up to date" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource QuietBrush}"
+                 Visibility="{Binding IsUpToDate, Converter={StaticResource VisibleWhen}}" />
+      <TextBlock DockPanel.Dock="Right" Text="Update check failed" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}"
+                 Visibility="{Binding UpdateCheckFailed, Converter={StaticResource VisibleWhen}}" />
       <TextBlock Text="PewPewBoomBoom" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
       <TextBlock Text="Routing unavailable" Margin="16,2,0,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}">
         <TextBlock.Style>

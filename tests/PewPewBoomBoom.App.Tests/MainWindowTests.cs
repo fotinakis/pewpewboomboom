@@ -55,7 +55,7 @@ public class MainWindowTests
         }
     });
 
-    private static void Save(Window window, string name)
+    internal static void Save(Window window, string name)
     {
         if (Environment.GetEnvironmentVariable("PEWPEW_SCREENSHOTS") is { Length: > 0 } folder)
         {
@@ -229,6 +229,20 @@ public class MainWindowTests
             chip.ContextMenu.IsOpen = false;
         },
         prepare: rig => rig.Show(null, showAux, true, Sample(headset: true)));
+
+    [Theory]
+    [InlineData(UpdateStage.Checking, "Checking for updates")]
+    [InlineData(UpdateStage.UpToDate, "Up to date")]
+    [InlineData(UpdateStage.CheckFailed, "Update check failed")]
+    public void The_answer_to_a_check_is_shown(UpdateStage stage, string text) => WithWindow((window, rig) =>
+    {
+        Assert.False(Shows(window, text));
+        rig.Main.ShowUpdate(new UpdateStatus(stage));
+        Sta.Settle();
+        Save(window, $"check-{stage}");
+        Assert.True(Shows(window, text));
+        Assert.False(Shows(window, "Update"));
+    });
 
     [Fact]
     public void Update_appears_only_when_there_is_one_and_installs_on_a_click() => WithWindow(

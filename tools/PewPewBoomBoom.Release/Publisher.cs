@@ -137,12 +137,14 @@ public sealed class Publisher(ReleaseSettings settings, ICommandRunner commands,
         var app = Path.Combine(settings.OutputPath, "app");
         var packages = Path.Combine(settings.OutputPath, "packages");
         say($"Building {version}");
-        commands.Run("dotnet", "publish", "src/PewPewBoomBoom.App", "--nologo", "-c", "Release", "-r", "win-x64", "--self-contained", $"-p:Version={version}", "-p:DebugType=none", "-o", app);
         commands.Run(
-            "dotnet", "vpk", "pack", "--packId", settings.AppId, "--packTitle", settings.AppId, "--packVersion", version, "--packDir", app, "--mainExe", "PewPewBoomBoom.exe",
-            "--icon", "src/PewPewBoomBoom.App/Assets/app.ico", "--shortcuts", "StartMenuRoot", "--delta", "None", "--noPortable", "--outputDir", packages);
-
-        var package = Single(packages, "*-full.nupkg");
+            "dotnet", "publish", "src/PewPewBoomBoom.App", "--nologo", "-c", "Release", "-p:PublishProfile=Standalone", "-p:IsRelease=true",
+            // Said here, because the build would otherwise take them from environment variables with these names.
+            $"-p:AppId={settings.AppId}", $"-p:ReleasesUrl={settings.ReleasesUrl}", $"-p:ReleaseKeyFile={settings.PublicKeyPath}", "-p:InstallPath=",
+            $"-p:Version={version}", $"-p:PublishDir={app}{Path.DirectorySeparatorChar}");
+        Directory.CreateDirectory(packages);
+        var package = Path.Combine(packages, $"{settings.AppId}-Setup.exe");
+        File.Move(OnlyFile(app), package);
         var manifest = new ReleaseManifest(settings.AppId, version, Path.GetFileName(package), new FileInfo(package).Length, Hash(package));
         var signed = SignedRelease.Sign(manifest, key);
         using var trusted = ECDsa.Create();
@@ -150,7 +152,7 @@ public sealed class Publisher(ReleaseSettings settings, ICommandRunner commands,
         SignedRelease.Open(signed, settings.AppId, trusted);
         var description = Path.Combine(packages, SignedRelease.FileName);
         File.WriteAllText(description, signed);
-        return ([Single(packages, "*Setup.exe"), package, description], manifest);
+        return ([package, description], manifest);
     }
 
     /// <summary>The release stays a hidden draft until every file is there, so the app never sees half of one.</summary>
@@ -169,9 +171,10 @@ public sealed class Publisher(ReleaseSettings settings, ICommandRunner commands,
         }
     }
 
-    private static string Single(string folder, string pattern) => Directory.GetFiles(folder, pattern) is [var file]
+    /// <summary>A release is one program. Anything next to it would be missing on other PCs.</summary>
+    private static string OnlyFile(string folder) => Directory.GetFiles(folder, "*", SearchOption.AllDirectories) is [var file]
         ? file
-        : throw new ReleaseException($"Expected one {pattern} in {folder}.");
+        : throw new ReleaseException($"Expected one file in {folder}.");
 
     private static string Hash(string file)
     {

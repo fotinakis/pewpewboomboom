@@ -13,11 +13,13 @@ public sealed class MainViewModel : ObservableObject
     private BalanceView? _balance;
     private UpdateStatus _update = UpdateStatus.None;
 
-    public MainViewModel(Action<Func<MixerSettings, MixerSettings>> edit, IStartupRegistration startup, Action installUpdate)
+    public MainViewModel(Action<Func<MixerSettings, MixerSettings>> edit, IStartupRegistration startup, Action installUpdate, Action checkForUpdates, bool canCheckForUpdates)
     {
         _edit = edit;
         _startup = startup;
         InstallUpdate = new Command(installUpdate);
+        CheckForUpdates = new Command(checkForUpdates);
+        CanCheckForUpdates = canCheckForUpdates;
         Channels = [.. Core.Channels.All.Select(id => new ChannelViewModel(id, edit))];
     }
 
@@ -70,7 +72,18 @@ public sealed class MainViewModel : ObservableObject
 
     public Command InstallUpdate { get; }
 
-    public bool HasUpdate => _update.Stage != UpdateStage.None;
+    public Command CheckForUpdates { get; }
+
+    /// <summary>False for a copy that wasn't installed, because it can't update itself.</summary>
+    public bool CanCheckForUpdates { get; }
+
+    public bool IsCheckingForUpdates => _update.Stage == UpdateStage.Checking;
+
+    public bool IsUpToDate => _update.Stage == UpdateStage.UpToDate;
+
+    public bool UpdateCheckFailed => _update.Stage == UpdateStage.CheckFailed;
+
+    public bool HasUpdate => _update.HasUpdate;
 
     public bool CanInstallUpdate => _update.Stage is UpdateStage.Available or UpdateStage.Failed;
 
@@ -83,6 +96,9 @@ public sealed class MainViewModel : ObservableObject
     public void ShowUpdate(UpdateStatus status)
     {
         _update = status;
+        Notify(nameof(IsCheckingForUpdates));
+        Notify(nameof(IsUpToDate));
+        Notify(nameof(UpdateCheckFailed));
         Notify(nameof(HasUpdate));
         Notify(nameof(CanInstallUpdate));
         Notify(nameof(IsDownloadingUpdate));

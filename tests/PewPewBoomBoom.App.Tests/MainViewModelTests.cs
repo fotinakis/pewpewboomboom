@@ -58,6 +58,9 @@ public class MainViewModelTests
 
     [Theory]
     [InlineData(UpdateStage.None, false, false, false, false)]
+    [InlineData(UpdateStage.Checking, false, false, false, false)]
+    [InlineData(UpdateStage.UpToDate, false, false, false, false)]
+    [InlineData(UpdateStage.CheckFailed, false, false, false, false)]
     [InlineData(UpdateStage.Available, true, true, false, false)]
     [InlineData(UpdateStage.Downloading, true, false, true, false)]
     [InlineData(UpdateStage.Failed, true, true, false, true)]
@@ -67,5 +70,18 @@ public class MainViewModelTests
         _rig.Main.ShowUpdate(new UpdateStatus(stage, 40));
         Assert.Equal((shown, enabled, progress, failed), (_rig.Main.HasUpdate, _rig.Main.CanInstallUpdate, _rig.Main.IsDownloadingUpdate, _rig.Main.UpdateFailed));
         Assert.Equal(40, _rig.Main.UpdateProgress);
+    }
+
+    [Theory]
+    [InlineData(UpdateStage.Available, false, false, false)]
+    [InlineData(UpdateStage.Checking, true, false, false)]
+    [InlineData(UpdateStage.UpToDate, false, true, false)]
+    [InlineData(UpdateStage.CheckFailed, false, false, true)]
+    public void A_check_shows_its_answer(UpdateStage stage, bool checking, bool upToDate, bool failed)
+    {
+        _rig.Main.CheckForUpdates.Execute(null);
+        Assert.Equal(1, _rig.Checks);
+        _rig.Main.ShowUpdate(new UpdateStatus(stage));
+        Assert.Equal((checking, upToDate, failed), (_rig.Main.IsCheckingForUpdates, _rig.Main.IsUpToDate, _rig.Main.UpdateCheckFailed));
     }
 }

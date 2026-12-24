@@ -32,7 +32,7 @@ public sealed partial record ReleaseManifest(string AppId, string Version, strin
     [GeneratedRegex(@"\A(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\z")]
     private static partial Regex VersionPattern();
 
-    [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.nupkg\z")]
+    [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.exe\z")]
     private static partial Regex FileNamePattern();
 
     [GeneratedRegex(@"\A[0-9A-F]{64}\z")]

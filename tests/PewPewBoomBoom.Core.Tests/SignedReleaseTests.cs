@@ -8,7 +8,7 @@ namespace PewPewBoomBoom.Tests;
 
 public sealed class SignedReleaseTests : IDisposable
 {
-    private static readonly ReleaseManifest Good = new("App", "1.2.3", "App-1.2.3-full.nupkg", 100, new string('A', 64));
+    private static readonly ReleaseManifest Good = new("App", "1.2.3", "App-Setup.exe", 100, new string('A', 64));
 
     private readonly ECDsa _key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
@@ -57,7 +57,7 @@ public sealed class SignedReleaseTests : IDisposable
 
 public class ReleaseManifestTests
 {
-    private static readonly ReleaseManifest Good = new("App", "1.2.3", "App-1.2.3-full.nupkg", 100, new string('A', 64));
+    private static readonly ReleaseManifest Good = new("App", "1.2.3", "App-Setup.exe", 100, new string('A', 64));
 
     [Theory]
     [InlineData("1.2.3", true)]
@@ -79,10 +79,10 @@ public class ReleaseManifestTests
     }
 
     [Theory]
-    [InlineData(@"..\evil.nupkg")]
-    [InlineData("a/b.nupkg")]
-    [InlineData("setup.exe")]
-    [InlineData(".nupkg")]
+    [InlineData(@"..\evil.exe")]
+    [InlineData("a/b.exe")]
+    [InlineData("setup.msi")]
+    [InlineData(".exe")]
     [InlineData("")]
     public void The_package_is_a_plain_file_name(string name)
     {

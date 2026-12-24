@@ -1,19 +1,16 @@
 using System.Security.Cryptography;
 using System.Text;
 using PewPewBoomBoom.Core.Updates;
-using Velopack;
-using Velopack.Logging;
-using Velopack.Sources;
 
 namespace PewPewBoomBoom.Updates;
 
 /// <summary>
-/// Reads releases from a GitHub releases page. Velopack only hears about a release after its signature is checked, and
-/// only gets a package whose size and hash match what was signed.
+/// Reads releases from a GitHub releases page. A release only counts once its signature is checked, and a file only once its
+/// size and hash match what was signed.
 /// </summary>
 /// <param name="releases">The releases page, such as https://github.com/owner/repo/releases.</param>
 /// <param name="stallTimeout">How long a download may go without receiving anything.</param>
-public sealed class SignedReleaseSource(HttpClient http, Uri releases, string appId, ECDsa publicKey, TimeSpan? stallTimeout = null) : IUpdateSource
+public sealed class SignedReleaseSource(HttpClient http, Uri releases, string appId, ECDsa publicKey, TimeSpan? stallTimeout = null)
 {
     private const int MaximumManifestLength = 64 * 1024;
 
@@ -52,29 +49,6 @@ public sealed class SignedReleaseSource(HttpClient http, Uri releases, string ap
             throw;
         }
     }
-
-    async Task<VelopackAssetFeed> IUpdateSource.GetReleaseFeed(IVelopackLogger logger, string? appId, string channel, Guid? stagingId, VelopackAsset? latestLocalRelease)
-    {
-        var manifest = await GetLatestAsync().ConfigureAwait(false);
-        return new VelopackAssetFeed
-        {
-            Assets =
-            [
-                new VelopackAsset
-                {
-                    PackageId = manifest.AppId,
-                    Version = SemanticVersion.Parse(manifest.Version),
-                    Type = VelopackAssetType.Full,
-                    FileName = manifest.PackageFile,
-                    Size = manifest.Size,
-                    SHA256 = manifest.Sha256,
-                },
-            ],
-        };
-    }
-
-    Task IUpdateSource.DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken) =>
-        DownloadAsync(new ReleaseManifest(releaseEntry.PackageId, releaseEntry.Version.ToString(), releaseEntry.FileName, releaseEntry.Size, releaseEntry.SHA256), localFile, progress, cancelToken);
 
     private async Task<long> CopyAsync(string url, Stream output, long maximum, Action<long> received, CancellationToken cancel, IncrementalHash? hash = null)
     {

@@ -17,7 +17,7 @@ internal sealed class Rig
         {
             Edits++;
             Settings = change(Settings);
-        }, Startup, () => Installs++);
+        }, Startup, () => Installs++, () => Checks++, canCheckForUpdates: true);
         Show(channels);
     }
 
@@ -30,6 +30,8 @@ internal sealed class Rig
     public int Edits { get; private set; }
 
     public int Installs { get; private set; }
+
+    public int Checks { get; private set; }
 
     public static DeviceView Device(string id, bool enabled = true, bool hidden = false, bool available = true, bool inUse = false) =>
         new(id, id, $"{id} (Full)", enabled, hidden, available, inUse);

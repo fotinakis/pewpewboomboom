@@ -93,12 +93,29 @@ public sealed class PublisherTests : IDisposable
         var packages = Path.Combine(_settings.OutputPath, "packages");
         using var key = _keys.Open();
         var manifest = SignedRelease.Open(await File.ReadAllTextAsync(Path.Combine(packages, "release.json")), "App", key);
-        Assert.Equal(("1.1.0", "App-1.1.0-full.nupkg", 3L), (manifest.Version, manifest.PackageFile, manifest.Size));
+        Assert.Equal(("1.1.0", "App-Setup.exe", 3L), (manifest.Version, manifest.PackageFile, manifest.Size));
 
         var create = _commands.Ran[^2];
         Assert.StartsWith("gh release create v1.1.0 --repo owner/repo --draft --target abc123", create, StringComparison.Ordinal);
-        Assert.All(new[] { "App-win-Setup.exe", "App-1.1.0-full.nupkg", "release.json" }, file => Assert.Contains(file, create, StringComparison.Ordinal));
+        Assert.All(new[] { "App-Setup.exe", "release.json" }, file => Assert.Contains(file, create, StringComparison.Ordinal));
         Assert.Equal("gh release edit v1.1.0 --repo owner/repo --draft=false --latest", _commands.Ran[^1]);
+    }
+
+    [Fact]
+    public async Task Nothing_outside_the_project_decides_what_is_built_in()
+    {
+        await _publisher.ReleaseAsync("1.1.0", "", false);
+        var publish = _commands.Ran.Single(c => c.StartsWith("dotnet publish", StringComparison.Ordinal));
+        Assert.Contains("-p:AppId=App -p:ReleasesUrl=https://github.com/owner/repo/releases -p:ReleaseKeyFile=", publish, StringComparison.Ordinal);
+        Assert.Contains("-p:InstallPath= ", publish, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_release_is_a_single_program()
+    {
+        _commands.PublishesMore = true;
+        await Assert.ThrowsAsync<ReleaseException>(() => _publisher.ReleaseAsync("1.1.0", "", false));
+        Assert.DoesNotContain(_commands.Ran, c => c.StartsWith("gh", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -144,6 +161,8 @@ public sealed class PublisherTests : IDisposable
 
         public bool DamagesUploads { get; set; }
 
+        public bool PublishesMore { get; set; }
+
         public string Read(string program, params string[] arguments) => Answers[$"{program} {arguments[0]}"];
 
         public void Run(string program, params string[] arguments)
@@ -155,12 +174,14 @@ public sealed class PublisherTests : IDisposable
             }
 
             Ran.Add(line);
-            if (arguments is ["vpk", ..])
+            if (arguments is ["publish", ..])
             {
-                var folder = arguments[^1];
-                Directory.CreateDirectory(folder);
-                File.WriteAllBytes(Path.Combine(folder, "App-1.1.0-full.nupkg"), [1, 2, 3]);
-                File.WriteAllBytes(Path.Combine(folder, "App-win-Setup.exe"), [1]);
+                var folder = Directory.CreateDirectory(arguments[^1]["-p:PublishDir=".Length..]).FullName;
+                File.WriteAllBytes(Path.Combine(folder, "App.exe"), [1, 2, 3]);
+                if (PublishesMore)
+                {
+                    File.WriteAllBytes(Path.Combine(folder, "Extra.dll"), [1]);
+                }
             }
 
             if (arguments is ["release", "download", ..])
@@ -173,7 +194,7 @@ public sealed class PublisherTests : IDisposable
 
                 if (DamagesUploads)
                 {
-                    File.WriteAllBytes(Path.Combine(published, "App-1.1.0-full.nupkg"), [1, 2, 4]);
+                    File.WriteAllBytes(Path.Combine(published, "App-Setup.exe"), [1, 2, 4]);
                 }
             }
         }

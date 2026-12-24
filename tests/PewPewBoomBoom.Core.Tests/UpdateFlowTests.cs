@@ -91,11 +91,65 @@ public class UpdateFlowTests
         Assert.All(waits, w => Assert.Equal(UpdateFlow.CheckInterval, w));
     }
 
+    [Fact]
+    public async Task A_new_version_that_cannot_start_leaves_the_app_open()
+    {
+        _updater.HasUpdate = true;
+        await _flow.CheckAsync(default);
+        _updater.HandOverProblem = new InvalidOperationException("no");
+        Assert.False(await _flow.InstallAsync(default));
+        Assert.Equal(UpdateStage.Failed, _flow.Status.Stage);
+    }
+
+    [Fact]
+    public async Task A_check_on_request_answers_for_a_moment()
+    {
+        var shown = TimeSpan.Zero;
+        await _flow.CheckNowAsync((time, _) =>
+        {
+            shown = time;
+            Assert.Equal(UpdateStage.UpToDate, _flow.Status.Stage);
+            return Task.CompletedTask;
+        }, default);
+        Assert.Equal(UpdateFlow.AnswerTime, shown);
+        Assert.Equal([UpdateStage.Checking, UpdateStage.UpToDate, UpdateStage.None], _seen.Select(s => s.Stage));
+    }
+
+    [Fact]
+    public async Task A_check_on_request_says_when_it_did_not_work()
+    {
+        _updater.Problem = new HttpRequestException("offline");
+        await _flow.CheckNowAsync((_, _) => Task.CompletedTask, default);
+        Assert.Equal([UpdateStage.Checking, UpdateStage.CheckFailed, UpdateStage.None], _seen.Select(s => s.Stage));
+    }
+
+    [Fact]
+    public async Task A_check_on_request_offers_what_it_finds()
+    {
+        _updater.HasUpdate = true;
+        await _flow.CheckNowAsync((_, _) => throw new InvalidOperationException("nothing to wait for"), default);
+        await _flow.CheckNowAsync((_, _) => throw new InvalidOperationException("already found"), default);
+        Assert.Equal([UpdateStage.Checking, UpdateStage.Available], _seen.Select(s => s.Stage));
+    }
+
+    [Fact]
+    public async Task Coming_back_from_a_failed_update_says_so_and_offers_it_again()
+    {
+        var flow = new UpdateFlow(_updater, _failures.Add, lastFailed: true);
+        Assert.Equal(UpdateStage.Failed, flow.Status.Stage);
+        _updater.HasUpdate = true;
+        await flow.CheckAsync(default);
+        Assert.Equal(UpdateStage.Failed, flow.Status.Stage);
+        Assert.True(await flow.InstallAsync(default));
+    }
+
     private sealed class FakeUpdater : IUpdater
     {
         public bool HasUpdate { get; set; }
 
         public Exception? Problem { get; set; }
+
+        public Exception? HandOverProblem { get; set; }
 
         public int Checks { get; private set; }
 
@@ -116,6 +170,10 @@ public class UpdateFlowTests
             return Problem is null ? Task.CompletedTask : Task.FromException(Problem);
         }
 
-        public void InstallAfterExit() => Installs++;
+        public Task HandOverAsync(CancellationToken cancel)
+        {
+            Installs++;
+            return HandOverProblem is null ? Task.CompletedTask : Task.FromException(HandOverProblem);
+        }
     }
 }

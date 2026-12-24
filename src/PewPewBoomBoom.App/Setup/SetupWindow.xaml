@@ -1,0 +1,13 @@
+<Window x:Class="PewPewBoomBoom.App.Setup.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PewPewBoomBoom" Icon="/PewPewBoomBoom;component/Assets/app.ico"
+        Width="380" SizeToContent="Height" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowBrush}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True">
+  <StackPanel Margin="24">
+    <TextBlock Text="PewPewBoomBoom" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" />
+    <TextBlock x:Name="VersionText" Margin="0,2,0,18" Foreground="{DynamicResource QuietBrush}" HorizontalAlignment="Center" />
+    <Button x:Name="InstallButton" Content="Install" IsDefault="True" Style="{DynamicResource UpdateButton}" HorizontalAlignment="Center" Click="OnInstall" />
+    <TextBlock x:Name="Message" Margin="0,14,0,0" Foreground="{DynamicResource WarningBrush}" HorizontalAlignment="Center" Visibility="Collapsed" />
+  </StackPanel>
+</Window>

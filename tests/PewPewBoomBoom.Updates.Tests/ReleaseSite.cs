@@ -11,7 +11,7 @@ internal sealed class ReleaseSite : HttpMessageHandler
 
     public ReleaseSite(string version, byte[] package)
     {
-        Manifest = new ReleaseManifest("App", version, $"App-{version}-full.nupkg", package.Length, Convert.ToHexString(SHA256.HashData(package)));
+        Manifest = new ReleaseManifest("App", version, "App-Setup.exe", package.Length, Convert.ToHexString(SHA256.HashData(package)));
         Served = new MemoryStream(package);
         Source = new SignedReleaseSource(new HttpClient(this), new Uri(Root), "App", Key, TimeSpan.FromMilliseconds(300));
     }
