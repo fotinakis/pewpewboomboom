@@ -1,7 +1,6 @@
 <UserControl x:Class="PewPewBoomBoom.App.ChannelControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Name="Root"
              AllowDrop="True" DragOver="OnAppDragOver" DragLeave="OnDragLeave" Drop="OnAppDrop">
   <UserControl.Resources>
     <BooleanToVisibilityConverter x:Key="VisibleWhen" />
@@ -21,7 +20,7 @@
               </ContextMenu>
             </Button.ContextMenu>
           </Button>
-          <ToggleButton x:Name="Toggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" Tag="{Binding Accent, ElementName=Root}"
+          <ToggleButton x:Name="Toggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" Tag="{StaticResource AccentBrush}"
                         AutomationProperties.Name="{Binding AutomationName}" IsChecked="{Binding IsEnabled}" />
           <TextBlock x:Name="Label" Text="{Binding Name}" Margin="0,4" MaxHeight="38" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
         </DockPanel>
@@ -41,7 +40,7 @@
           <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
         </DataTrigger>
         <DataTrigger Binding="{Binding IsInUse}" Value="True">
-          <Setter TargetName="Outline" Property="Stroke" Value="{Binding Accent, ElementName=Root}" />
+          <Setter TargetName="Outline" Property="Stroke" Value="{StaticResource AccentBrush}" />
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
@@ -84,7 +83,7 @@
         <RowDefinition Height="150" />
       </Grid.RowDefinitions>
 
-      <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" Foreground="{Binding Accent, ElementName=Root}" Margin="2,0,0,10" />
+      <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="2,0,0,10" />
 
       <DockPanel Grid.Row="1">
         <ToggleButton x:Name="Expander" DockPanel.Dock="Bottom" HorizontalAlignment="Left" Style="{StaticResource FlatButton}" Padding="8,3" Foreground="{StaticResource QuietBrush}"
@@ -110,7 +109,7 @@
         </ScrollViewer>
       </DockPanel>
 
-      <Slider Grid.Row="2" Style="{StaticResource Fader}" Margin="0,8" HorizontalAlignment="Center" Foreground="{Binding Accent, ElementName=Root}"
+      <Slider Grid.Row="2" Style="{StaticResource Fader}" Margin="0,8" HorizontalAlignment="Center"
               AutomationProperties.Name="{Binding VolumeName}" Value="{Binding Volume}" PreviewMouseWheel="OnFaderWheel" />
 
       <DockPanel Grid.Row="3" Margin="2,0,0,10">

@@ -9,18 +9,9 @@ namespace PewPewBoomBoom.App;
 /// <summary>Draws one channel and turns dragging into view model calls.</summary>
 public partial class ChannelControl : UserControl
 {
-    public static readonly DependencyProperty AccentProperty =
-        DependencyProperty.Register(nameof(Accent), typeof(Brush), typeof(ChannelControl), new PropertyMetadata(Brushes.White));
-
     private Point? _dragStart;
 
     public ChannelControl() => InitializeComponent();
-
-    public Brush Accent
-    {
-        get => (Brush)GetValue(AccentProperty);
-        set => SetValue(AccentProperty, value);
-    }
 
     private ChannelViewModel? Channel => DataContext as ChannelViewModel;
 
@@ -116,7 +107,7 @@ public partial class ChannelControl : UserControl
     {
         var allowed = e.Data.GetDataPresent(typeof(AppRow)) && Channel?.AcceptsApps == true;
         e.Effects = allowed ? DragDropEffects.Move : DragDropEffects.None;
-        Column.BorderBrush = allowed ? Accent : Brushes.Transparent;
+        Column.BorderBrush = allowed ? (Brush)FindResource("AccentBrush") : Brushes.Transparent;
         e.Handled = true;
     }
 

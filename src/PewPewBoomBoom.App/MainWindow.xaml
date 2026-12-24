@@ -48,11 +48,11 @@
     </DockPanel>
 
     <UniformGrid Grid.Row="1" Rows="1" Margin="-5,0">
-      <local:ChannelControl Margin="5,0" DataContext="{Binding Master}" Accent="#8F9BFF" />
-      <local:ChannelControl Margin="5,0" DataContext="{Binding Game}" Accent="#1FD1A5" />
-      <local:ChannelControl Margin="5,0" DataContext="{Binding Chat}" Accent="#45B4FF" />
-      <local:ChannelControl Margin="5,0" DataContext="{Binding Mic}" Accent="#FFB13D" />
-      <local:ChannelControl x:Name="AuxColumn" Margin="5,0" DataContext="{Binding Aux}" Accent="#BC8CFF"
+      <local:ChannelControl Margin="5,0" DataContext="{Binding Master}" />
+      <local:ChannelControl Margin="5,0" DataContext="{Binding Game}" />
+      <local:ChannelControl Margin="5,0" DataContext="{Binding Chat}" />
+      <local:ChannelControl Margin="5,0" DataContext="{Binding Mic}" />
+      <local:ChannelControl x:Name="AuxColumn" Margin="5,0" DataContext="{Binding Aux}"
                             Visibility="{Binding DataContext.ShowAux, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleWhen}}" />
     </UniformGrid>
 
@@ -86,17 +86,6 @@
             </Style.Triggers>
           </Style>
         </Grid.Style>
-        <Rectangle RadiusX="8" RadiusY="8" Fill="{DynamicResource PanelBrush}" Stroke="{DynamicResource LineBrush}" StrokeThickness="1.5">
-          <Rectangle.Style>
-            <Style TargetType="Rectangle">
-              <Style.Triggers>
-                <DataTrigger Binding="{Binding IsBalanceActive}" Value="False">
-                  <Setter Property="StrokeDashArray" Value="3 2" />
-                </DataTrigger>
-              </Style.Triggers>
-            </Style>
-          </Rectangle.Style>
-        </Rectangle>
         <DockPanel Margin="14,0">
           <TextBlock DockPanel.Dock="Left" Text="Balance" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,0" />
           <TextBlock DockPanel.Dock="Left" Text="Game" VerticalAlignment="Center" />

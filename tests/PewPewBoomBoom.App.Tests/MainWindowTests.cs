@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
 using PewPewBoomBoom.App.ViewModels;
 using PewPewBoomBoom.Core;
 using PewPewBoomBoom.Core.Updates;
@@ -70,7 +71,7 @@ public class MainWindowTests
             var bitmap = new RenderTargetBitmap((int)bounds.Width * 3 / 2, (int)bounds.Height * 3 / 2, 144, 144, PixelFormats.Pbgra32);
             bitmap.Render(visual);
             var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
-            using var file = File.Create(Path.Combine(folder, name + ".png"));
+            using var file = File.Create(System.IO.Path.Combine(folder, name + ".png"));
             encoder.Save(file);
         }
     }
@@ -105,6 +106,14 @@ public class MainWindowTests
             Assert.False(Shows(window, "Virtual Output"));
         },
         "headset-on");
+
+    [Fact]
+    public void Every_channel_marks_the_device_in_use_with_the_same_color() => WithWindow((window, _) =>
+    {
+        var accent = window.FindResource("AccentBrush");
+        Assert.All(Find<ChannelControl>(window), channel =>
+            Assert.Single(Find<Rectangle>(channel), r => r.DataContext is DeviceRow && r.Stroke == accent));
+    });
 
     [Fact]
     public void Shows_the_headset_switched_off() => WithWindow(
