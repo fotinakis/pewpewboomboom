@@ -35,6 +35,9 @@ public sealed record LaunchOptions(string SettingsPath, WindowStart Window, stri
 
     public string LogPath => Path.ChangeExtension(SettingsPath, ".log");
 
+    /// <summary>Where the window's place is kept.</summary>
+    public string WindowPath => Path.ChangeExtension(SettingsPath, ".window.json");
+
     /// <summary>How to open the window now. An update takes a moment, and by then the user may be in another app or a game.</summary>
     public WindowStart WindowFor(nint front, bool isFullScreenInUse) =>
         Window == WindowStart.Open && FrontAfter is { } expected && (isFullScreenInUse || (front != 0 && front != expected)) ? WindowStart.Behind : Window;

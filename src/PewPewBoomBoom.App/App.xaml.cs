@@ -75,7 +75,7 @@ public partial class App : Application
             canCheckForUpdates: _setup.IsInstalled);
         viewModel.ShowUpdate(updates.Status);
         updates.Changed += status => Dispatcher.BeginInvoke(() => viewModel.ShowUpdate(status));
-        _window = new MainWindow(viewModel);
+        _window = new MainWindow(viewModel, new JsonWindowPlaceStore(options.WindowPath, log.Write));
         _window.QuitRequested += Shutdown;
         _tray = new TrayIcon(ShowWindow, Shutdown);
         _host.Failed += log.Write;
@@ -163,17 +163,5 @@ public partial class App : Application
         }
     }
 
-    private void ShowWindow()
-    {
-        if (_window is not null)
-        {
-            _window.Show();
-            if (_window.WindowState == WindowState.Minimized)
-            {
-                _window.WindowState = WindowState.Normal;
-            }
-
-            _window.Activate();
-        }
-    }
+    private void ShowWindow() => _window?.ShowInFront();
 }

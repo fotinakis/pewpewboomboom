@@ -12,6 +12,7 @@ public class LaunchOptionsTests
         var options = LaunchOptions.Parse([]);
         Assert.EndsWith(@"PewPewBoomBoom\settings.json", options.SettingsPath, StringComparison.Ordinal);
         Assert.EndsWith(@"PewPewBoomBoom\settings.log", options.LogPath, StringComparison.Ordinal);
+        Assert.EndsWith(@"PewPewBoomBoom\settings.window.json", options.WindowPath, StringComparison.Ordinal);
         Assert.Equal(WindowStart.Open, options.Window);
     }
 

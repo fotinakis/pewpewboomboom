@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace PewPewBoomBoom.Core;
 
@@ -11,16 +10,9 @@ public interface ISettingsStore
     void Save(MixerSettings settings);
 }
 
-/// <summary>Keeps settings in one JSON file. A crash while saving leaves the previous file intact.</summary>
+/// <summary>Keeps settings in one JSON file.</summary>
 public sealed class JsonSettingsStore(string path) : ISettingsStore
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
-    };
-
     public MixerSettings Load()
     {
         if (!File.Exists(path))
@@ -30,7 +22,7 @@ public sealed class JsonSettingsStore(string path) : ISettingsStore
 
         try
         {
-            return Repair(JsonSerializer.Deserialize<MixerSettings>(File.ReadAllText(path), Options) ?? new MixerSettings());
+            return Repair(JsonFile.Read<MixerSettings>(path) ?? new MixerSettings());
         }
         catch (JsonException)
         {
@@ -39,13 +31,7 @@ public sealed class JsonSettingsStore(string path) : ISettingsStore
         }
     }
 
-    public void Save(MixerSettings settings)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        var temporary = path + ".tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(settings, Options));
-        File.Move(temporary, path, overwrite: true);
-    }
+    public void Save(MixerSettings settings) => JsonFile.Write(path, settings);
 
     /// <summary>A hand-edited file can have gaps and out-of-range levels.</summary>
     private static MixerSettings Repair(MixerSettings settings) => settings with

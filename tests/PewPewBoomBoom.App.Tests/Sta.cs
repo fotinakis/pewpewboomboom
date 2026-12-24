@@ -36,6 +36,13 @@ internal static class Sta
         error?.Throw();
     }
 
+    public static T Get<T>(Func<T> read)
+    {
+        var result = default(T);
+        Run(() => result = read());
+        return result!;
+    }
+
     /// <summary>Lets bindings and layout catch up.</summary>
     public static void Settle() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
