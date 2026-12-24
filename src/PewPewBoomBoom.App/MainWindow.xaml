@@ -98,7 +98,7 @@
           <TextBlock DockPanel.Dock="Left" Text="Balance" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,0" />
           <TextBlock DockPanel.Dock="Left" Text="Game" VerticalAlignment="Center" />
           <TextBlock DockPanel.Dock="Right" Text="Chat" VerticalAlignment="Center" />
-          <ProgressBar Style="{DynamicResource Dial}" Margin="14,0" VerticalAlignment="Center" Maximum="100" Value="{Binding BalancePosition, Mode=OneWay}" AutomationProperties.Name="Balance" />
+          <ProgressBar Style="{DynamicResource Dial}" Margin="14,0" VerticalAlignment="Center" Maximum="100" local:DialMotion.Position="{Binding BalancePosition}" AutomationProperties.Name="Balance" />
         </DockPanel>
       </Grid>
     </Grid>
