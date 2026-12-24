@@ -115,6 +115,21 @@ public class MainWindowTests
             Assert.Single(Find<Rectangle>(channel), r => r.DataContext is DeviceRow && r.Stroke == accent));
     });
 
+    /// <summary>Its picture is the one in the README.</summary>
+    [Fact]
+    public void Shows_a_typical_setup() => WithWindow(
+        (window, _) => Assert.All(new[] { "Wireless Headset", "Speakers", "Webcam", "Discord", "Balance" }, text => Assert.True(Shows(window, text), text)),
+        "readme",
+        rig => rig.Show(
+            new BalanceView(true, 0.4),
+            true,
+            true,
+            Channel(ChannelId.Master, [Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV", enabled: false)], [new AppView("firefox.exe", "Firefox", true, false), new AppView("steam.exe", "Steam", true, false)], 0.65),
+            Channel(ChannelId.Game, [Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV")], [new AppView("doom.exe", "DOOM", true, false)], 0.8),
+            Channel(ChannelId.Chat, [Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV", enabled: false)], [new AppView("discord.exe", "Discord", true, false)], 0.5),
+            Channel(ChannelId.Mic, [Device("Wireless Headset", inUse: true), Device("Webcam")], volume: 0.9),
+            Channel(ChannelId.Aux, [Device("Speakers", inUse: true), Device("TV"), Device("Wireless Headset", enabled: false)], [new AppView("spotify.exe", "Spotify", true, false)], 0.35)));
+
     [Fact]
     public void Shows_the_headset_switched_off() => WithWindow(
         (window, _) => Assert.True(Shows(window, "Balance")),
