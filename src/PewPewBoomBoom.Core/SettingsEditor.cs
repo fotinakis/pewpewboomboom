@@ -32,13 +32,9 @@ public static class SettingsEditor
         return settings.With(channel, c => c with { Devices = others.Insert(index < 0 ? others.Count : index, entry) });
     }
 
-    /// <summary>Sends an app to a channel. Master means no pin.</summary>
-    public static MixerSettings PinApp(MixerSettings settings, string appKey, string appName, ChannelId channel) => channel switch
-    {
-        ChannelId.Master => settings with { Pins = settings.Pins.Remove(appKey) },
-        _ when channel.AcceptsPins() => settings with { Pins = settings.Pins.SetItem(appKey, new PinnedApp(appName, channel)) },
-        _ => settings,
-    };
+    /// <summary>Sends an app to a channel and keeps it there.</summary>
+    public static MixerSettings PinApp(MixerSettings settings, string appKey, string appName, ChannelId channel) =>
+        channel.AcceptsPins() ? settings with { Pins = settings.Pins.SetItem(appKey, new PinnedApp(appName, channel)) } : settings;
 
     public static MixerSettings SetShowAux(MixerSettings settings, bool show) => settings with { ShowAux = show };
 

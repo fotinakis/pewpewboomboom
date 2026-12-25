@@ -25,6 +25,14 @@ public class MixerViewTests
         Assert.Equal(["a.exe"], Channel(view, ChannelId.Master).Apps.Select(a => a.Key));
     }
 
+    [Fact]
+    public void Master_lists_a_pinned_app_only_while_it_runs()
+    {
+        var settings = SettingsEditor.PinApp(new MixerSettings(), "a.exe", "A", ChannelId.Master);
+        Assert.Empty(Channel(View(settings), ChannelId.Master).Apps);
+        Assert.Equal(["a.exe"], Channel(View(settings, sessions: [Build.Session(1, "a.exe", "s")]), ChannelId.Master).Apps.Select(a => a.Key));
+    }
+
     [Theory]
     [InlineData(1, 1, 0.5)]
     [InlineData(0, 1, 1)]

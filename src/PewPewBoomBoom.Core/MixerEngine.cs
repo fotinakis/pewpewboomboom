@@ -50,19 +50,20 @@ public sealed class MixerEngine
 
         Settings = _micMute.Follow(Settings, snapshot.Devices.FirstOrDefault(d => d.Id == targets[ChannelId.Mic]));
 
+        var apps = AppSessions.ByApp(managed);
+        var sorted = AppSorter.Sort(Settings, apps);
+
         MovedSound = false;
-        var corrections = CorrectionPlanner.Plan(snapshot, managed, Settings, targets, DeviceAvailability.ActiveDial(extras));
+        var corrections = CorrectionPlanner.Plan(snapshot, managed, sorted, targets, DeviceAvailability.ActiveDial(extras));
         foreach (var correction in corrections)
         {
             Apply(correction);
         }
 
-        var apps = AppSessions.ByApp(managed);
-
         // Without routing, no app can be moved and a restart wouldn't help.
-        var stuck = snapshot.ProcessDevices is null ? new HashSet<string>() : _stuckApps.Update(apps, Settings, targets);
-        var view = MixerViewBuilder.Build(Settings, available, targets, extras, apps, stuck, snapshot.ProcessDevices is not null);
-        _last = new Pass(Settings, extras, AfterLevels(managed, corrections.OfType<SetSessionLevel>()), targets, view);
+        var stuck = snapshot.ProcessDevices is null ? new HashSet<string>() : _stuckApps.Update(apps, sorted, targets);
+        var view = MixerViewBuilder.Build(sorted, available, targets, extras, apps, stuck, snapshot.ProcessDevices is not null);
+        _last = new Pass(Settings, sorted, extras, AfterLevels(managed, corrections.OfType<SetSessionLevel>()), targets, view);
         return view;
     }
 
@@ -82,7 +83,7 @@ public sealed class MixerEngine
         }
 
         MovedSound = false;
-        List<SetSessionLevel> levels = [.. CorrectionPlanner.SessionLevels(last.Sessions, Settings, last.Targets, DeviceAvailability.ActiveDial(extras))];
+        List<SetSessionLevel> levels = [.. CorrectionPlanner.SessionLevels(last.Sessions, last.Sorted, last.Targets, DeviceAvailability.ActiveDial(extras))];
         foreach (var level in levels)
         {
             Apply(level);
@@ -132,8 +133,10 @@ public sealed class MixerEngine
     }
 
     /// <summary>What the last pass found and did.</summary>
+    /// <param name="Sorted">The settings with a channel for each app the user hasn't placed.</param>
     private sealed record Pass(
         MixerSettings Settings,
+        MixerSettings Sorted,
         IReadOnlyList<DeviceExtraState> Extras,
         IReadOnlyList<AudioSession> Sessions,
         IReadOnlyDictionary<ChannelId, string?> Targets,

@@ -48,12 +48,12 @@ public class SettingsEditorTests
         Assert.Equal(expected, string.Join(',', SettingsEditor.MoveDevice(Start, ChannelId.Game, device, before).Ids(ChannelId.Game)));
 
     [Fact]
-    public void Pinning_to_master_removes_the_pin_and_mic_is_ignored()
+    public void Pinning_to_master_is_remembered_and_mic_is_ignored()
     {
         var pinned = SettingsEditor.PinApp(Start, "a.exe", "A", ChannelId.Chat);
         Assert.Equal(new PinnedApp("A", ChannelId.Chat), pinned.Pins["a.exe"]);
         Assert.Same(pinned, SettingsEditor.PinApp(pinned, "a.exe", "A", ChannelId.Mic));
-        Assert.Empty(SettingsEditor.PinApp(pinned, "a.exe", "A", ChannelId.Master).Pins);
+        Assert.Equal(new PinnedApp("A", ChannelId.Master), SettingsEditor.PinApp(pinned, "a.exe", "A", ChannelId.Master).Pins["a.exe"]);
     }
 
     [Fact]

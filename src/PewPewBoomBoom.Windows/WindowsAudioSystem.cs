@@ -209,8 +209,8 @@ public sealed class WindowsAudioSystem : IAudioSystem
             // GetProcessId returns a success code other than S_OK for sessions shared by several processes.
             _ = control.GetProcessId(out var processId);
             var isSystem = control.IsSystemSoundsSession() == 0;
-            var (key, name) = isSystem ? (null, "") : _processes.Get(processId);
-            sessions.Add(new AudioSession(id, endpoint.Id, processId, key, name, isSystem, state == SessionPlaying, level, muted != 0));
+            var (key, name, path) = isSystem ? (null, "", null) : _processes.Get(processId);
+            sessions.Add(new AudioSession(id, endpoint.Id, processId, key, name, isSystem, state == SessionPlaying, level, muted != 0, path));
         }
 
         Marshal.ReleaseComObject(enumerator);

@@ -33,6 +33,7 @@ public sealed record AudioDevice(
 
 /// <summary>One stream an app has open on one device.</summary>
 /// <param name="AppKey">Lower-case executable name, or null when the process can't be identified.</param>
+/// <param name="AppPath">Where the executable is, or null when that isn't known.</param>
 public sealed record AudioSession(
     string InstanceId,
     string DeviceId,
@@ -42,7 +43,8 @@ public sealed record AudioSession(
     bool IsSystemSounds,
     bool IsPlaying,
     float Volume,
-    bool IsMuted);
+    bool IsMuted,
+    string? AppPath = null);
 
 /// <summary>Everything the mixer needs to know about Windows audio at one moment.</summary>
 /// <param name="ProcessDevices">

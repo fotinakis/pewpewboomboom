@@ -8,7 +8,7 @@ Sane fallbacks when you disconnect your headphones. Meant for gamers who just wa
 
 * **Channels:** Master, Game, Chat, Mic and Aux each have their own volume, mute and devices.
 * **Automatic switching:** each channel uses the first available device in its list. Drag devices to reorder them.
-* **Apps:** drag an app to a channel to pin it there. Apps that aren't pinned use Master.
+* **Apps:** games play in Game, voice apps in Chat and everything else in Master. Drag an app to another channel to keep it there.
 * **Headsets:** for some wireless headsets, the mixer also notices when they're switched off and follows their game and chat dial.
 * **Tray:** closing the window keeps the mixer running.
 

@@ -17,8 +17,8 @@ public static class Channels
 
     public static DeviceFlow Flow(this ChannelId id) => id == ChannelId.Mic ? DeviceFlow.Capture : DeviceFlow.Render;
 
-    /// <summary>Apps can be pinned here. Apps without a pin play through Master.</summary>
-    public static bool AcceptsPins(this ChannelId id) => id is ChannelId.Game or ChannelId.Chat or ChannelId.Aux;
+    /// <summary>Apps can be pinned here. A pin to Master keeps an app there that would otherwise be sorted elsewhere.</summary>
+    public static bool AcceptsPins(this ChannelId id) => id.Flow() == DeviceFlow.Render;
 }
 
 /// <summary>A device's place in one channel's order.</summary>

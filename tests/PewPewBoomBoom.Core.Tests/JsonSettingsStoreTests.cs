@@ -15,6 +15,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
     public void Everything_survives_a_round_trip()
     {
         var settings = SettingsEditor.PinApp(Build.Settings((ChannelId.Game, ["b", "a"])), "x.exe", "X", ChannelId.Chat);
+        settings = SettingsEditor.PinApp(settings, "m.exe", "M", ChannelId.Master);
         settings = SettingsEditor.SetDeviceHidden(SettingsEditor.SetDeviceEnabled(settings, ChannelId.Game, "b", false), ChannelId.Game, "a", true);
         settings = SettingsEditor.SetShowAux(SettingsEditor.SetMuted(SettingsEditor.SetVolume(settings, ChannelId.Mic, 0.25), ChannelId.Aux, true), false);
         var store = new JsonSettingsStore(File);

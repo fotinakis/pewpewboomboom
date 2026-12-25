@@ -30,9 +30,10 @@ public static class MixerViewBuilder
             routingAvailable);
     }
 
+    /// <summary>Running apps, and pinned ones that aren't running. Master lists only what is running.</summary>
     private static IEnumerable<AppView> Apps(MixerSettings settings, ILookup<string, AudioSession> running, IReadOnlySet<string> stuck) =>
         running.Select(app => new AppView(app.Key, app.First().AppName, true, stuck.Contains(app.Key)))
-            .Concat(settings.Pins.Where(p => !running.Contains(p.Key)).Select(p => new AppView(p.Key, p.Value.Name, false, false)));
+            .Concat(settings.Pins.Where(p => p.Value.Channel != ChannelId.Master && !running.Contains(p.Key)).Select(p => new AppView(p.Key, p.Value.Name, false, false)));
 
     public static BalanceView? Balance(IReadOnlyCollection<DeviceExtraState> extras)
     {

@@ -9,9 +9,10 @@ public class ProcessNamesTests
     public void Names_this_process_by_its_file()
     {
         var names = new ProcessNames();
-        var (key, name) = names.Get(Environment.ProcessId);
+        var (key, name, path) = names.Get(Environment.ProcessId);
         Assert.Equal(Path.GetFileName(Environment.ProcessPath)!.ToLowerInvariant(), key);
         Assert.NotEmpty(name);
+        Assert.Equal(Environment.ProcessPath, path, ignoreCase: true);
     }
 
     [Fact]
@@ -20,7 +21,8 @@ public class ProcessNamesTests
         using var explorer = Process.GetProcessesByName("explorer").FirstOrDefault();
         if (explorer is not null)
         {
-            Assert.Equal(("explorer.exe", "Windows Explorer"), new ProcessNames().Get(explorer.Id));
+            var (key, name, _) = new ProcessNames().Get(explorer.Id);
+            Assert.Equal(("explorer.exe", "Windows Explorer"), (key, name));
         }
     }
 

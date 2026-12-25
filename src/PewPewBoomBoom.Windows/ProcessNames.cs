@@ -3,13 +3,13 @@ using System.Runtime.InteropServices;
 
 namespace PewPewBoomBoom.Windows;
 
-/// <summary>Finds an app's identity and display name from a process id, and remembers the answer.</summary>
+/// <summary>Finds an app's identity, display name and location from a process id, and remembers the answer.</summary>
 internal sealed class ProcessNames
 {
     private const int QueryLimitedInformation = 0x1000;
-    private readonly Dictionary<int, (string? Key, string Name)> _cache = [];
+    private readonly Dictionary<int, (string? Key, string Name, string? Path)> _cache = [];
 
-    public (string? Key, string Name) Get(int processId)
+    public (string? Key, string Name, string? Path) Get(int processId)
     {
         if (!_cache.TryGetValue(processId, out var names))
         {
@@ -28,18 +28,18 @@ internal sealed class ProcessNames
         }
     }
 
-    private static (string?, string) Find(int processId)
+    private static (string?, string, string?) Find(int processId)
     {
         if (processId <= 0)
         {
-            return (null, "");
+            return (null, "", null);
         }
 
         // Limited access works for elevated and anti-cheat protected processes too.
         var handle = OpenProcess(QueryLimitedInformation, false, processId);
         if (handle == 0)
         {
-            return (null, "");
+            return (null, "", null);
         }
 
         try
@@ -48,11 +48,11 @@ internal sealed class ProcessNames
             var length = path.Length;
             if (!QueryFullProcessImageName(handle, 0, path, ref length))
             {
-                return (null, "");
+                return (null, "", null);
             }
 
             var file = new string(path, 0, length);
-            return (Path.GetFileName(file).ToLowerInvariant(), DisplayName(file));
+            return (Path.GetFileName(file).ToLowerInvariant(), DisplayName(file), file);
         }
         finally
         {

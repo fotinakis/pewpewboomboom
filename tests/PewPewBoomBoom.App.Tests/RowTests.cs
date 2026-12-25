@@ -64,7 +64,7 @@ public class DeviceRowTests
 public class AppRowTests
 {
     [Fact]
-    public void The_menu_pins_and_unpins()
+    public void The_menu_pins_to_each_channel()
     {
         var settings = new MixerSettings();
         var row = new AppRow(new AppView("game.exe", "Game", true, false), change => settings = change(settings));
@@ -77,7 +77,7 @@ public class AppRowTests
         Assert.Equal(ChannelId.Aux, settings.ChannelFor("game.exe"));
         row.ToMaster.Execute(null);
         Assert.Equal(ChannelId.Master, settings.ChannelFor("game.exe"));
-        Assert.Empty(settings.Pins);
+        Assert.Equal(ChannelId.Master, settings.Pins["game.exe"].Channel);
     }
 
     [Fact]

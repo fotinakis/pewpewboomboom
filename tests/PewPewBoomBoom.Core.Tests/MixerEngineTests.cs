@@ -159,6 +159,30 @@ public class MixerEngineTests
     }
 
     [Fact]
+    public void New_games_and_voice_apps_are_sorted_until_the_user_moves_them()
+    {
+        ChannelId Shown(MixerView view, string key) => view.Channels.Single(c => c.Apps.Any(a => a.Key == key)).Id;
+        _engine.Edit(s => SettingsEditor.SetVolume(SettingsEditor.SetVolume(s, ChannelId.Master, 1), ChannelId.Game, 0.5));
+        _audio.AddApp(7, "shooter.exe");
+        _audio.Sessions[^1] = _audio.Sessions[^1] with { AppPath = @"D:\SteamLibrary\steamapps\common\Shooter\shooter.exe" };
+        _audio.AddApp(8, "mumble.exe");
+
+        var view = _engine.Reconcile();
+        Assert.Equal(ChannelId.Game, Shown(view, "shooter.exe"));
+        Assert.Equal(ChannelId.Chat, Shown(view, "mumble.exe"));
+        Assert.Equal(0.5f, _audio.App("shooter.exe").Volume, 3);
+        Assert.DoesNotContain("shooter.exe", _engine.Settings.Pins.Keys);
+
+        Power(true, game: 0.5);
+        Assert.NotNull(_engine.FollowDial());
+        Assert.Equal(0.25f, _audio.App("shooter.exe").Volume, 3);
+
+        _engine.Edit(s => SettingsEditor.PinApp(s, "shooter.exe", "Shooter", ChannelId.Master));
+        Assert.Equal(ChannelId.Master, Shown(_engine.Reconcile(), "shooter.exe"));
+        Assert.Equal(1f, _audio.App("shooter.exe").Volume, 3);
+    }
+
+    [Fact]
     public void Missing_routing_is_shown()
     {
         _audio.RoutingAvailable = false;
