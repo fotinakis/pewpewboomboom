@@ -1,0 +1,21 @@
+[package]
+name = "ppbb-eq"
+description = "The equalizer that runs inside Windows' audio engine"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Uses only Rust's standard library. A fault in here stops all sound on the PC, so nothing else belongs in it.
+[dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace]
