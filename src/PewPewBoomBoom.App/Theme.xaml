@@ -27,6 +27,7 @@
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="12,6" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
     <Setter Property="Template">
@@ -34,7 +35,7 @@
         <ControlTemplate TargetType="ButtonBase">
           <Border x:Name="Body" CornerRadius="6" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -106,30 +107,6 @@
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Body" Property="Background" Value="{StaticResource DangerBrush}" />
               <Setter TargetName="Body" Property="BorderBrush" Value="{StaticResource DangerBrush}" />
-            </Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
-
-  <!-- Tag holds the color when on. -->
-  <Style x:Key="Switch" TargetType="ToggleButton">
-    <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="ToggleButton">
-          <Grid Width="36" Height="28" Background="Transparent">
-            <Border x:Name="Track" Width="30" Height="16" CornerRadius="8" Background="Transparent" BorderThickness="1.5" BorderBrush="{StaticResource QuietBrush}" />
-            <Ellipse x:Name="Knob" Width="10" Height="10" HorizontalAlignment="Left" Margin="6,0,0,0" Fill="{StaticResource QuietBrush}" />
-          </Grid>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="Track" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
-              <Setter TargetName="Track" Property="BorderBrush" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
-              <Setter TargetName="Knob" Property="Margin" Value="20,0,0,0" />
-              <Setter TargetName="Knob" Property="Fill" Value="{StaticResource WindowBrush}" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

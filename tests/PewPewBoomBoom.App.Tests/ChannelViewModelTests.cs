@@ -8,7 +8,7 @@ public class ChannelViewModelTests
 {
     private MixerSettings _settings = new MixerSettings().With(ChannelId.Game, c => c with
     {
-        Devices = [new DeviceEntry("a", "a", "a"), new DeviceEntry("h", "h", "h", Hidden: true), new DeviceEntry("b", "b", "b"), new DeviceEntry("c", "c", "c")],
+        Devices = [new DeviceEntry("a", "a", "a"), new DeviceEntry("h", "h", "h", Enabled: false), new DeviceEntry("b", "b", "b"), new DeviceEntry("c", "c", "c")],
     });
 
     private readonly ChannelViewModel _game;
@@ -21,7 +21,7 @@ public class ChannelViewModelTests
             _edits++;
             _settings = change(_settings);
         });
-        _game.Update(Channel(ChannelId.Game, [Device("a"), Device("h", hidden: true), Device("b"), Device("c")]));
+        _game.Update(Channel(ChannelId.Game, [Device("a"), Device("h", enabled: false), Device("b"), Device("c")]));
     }
 
     private string Order => string.Concat(_settings[ChannelId.Game].Devices.Select(d => d.Id));
@@ -91,48 +91,64 @@ public class ChannelViewModelTests
     }
 
     [Fact]
-    public void Hidden_devices_have_their_own_list_only_when_expanded()
+    public void Devices_the_channel_may_use_are_numbered_and_the_others_are_on_offer()
     {
         Assert.Equal("abc", Shown);
-        Assert.Empty(_game.HiddenDevices);
-        Assert.True(_game.CanExpand);
-        Assert.Equal("Show all", _game.ExpandText);
+        Assert.Equal([1, 2, 3], _game.Devices.Select(d => d.Number));
+        Assert.Equal("h", Assert.Single(_game.OtherDevices).Id);
 
-        _game.IsExpanded = true;
-        Assert.Equal("abc", Shown);
-        Assert.Equal("h", Assert.Single(_game.HiddenDevices).Id);
-        Assert.Equal("Show less", _game.ExpandText);
-
-        _game.IsExpanded = false;
-        Assert.Empty(_game.HiddenDevices);
+        _game.Update(Channel(ChannelId.Game, [Device("b"), Device("a"), Device("h"), Device("c", enabled: false)]));
+        Assert.Equal("bah", Shown);
+        Assert.Equal([1, 2, 3], _game.Devices.Select(d => d.Number));
+        Assert.Equal("c", Assert.Single(_game.OtherDevices).Id);
     }
 
     [Fact]
-    public void Showing_a_hidden_device_moves_it_to_the_main_list()
+    public void Shows_the_device_in_use()
     {
-        _game.IsExpanded = true;
-        _game.Update(Channel(ChannelId.Game, [Device("a"), Device("h"), Device("b"), Device("c", hidden: true)]));
+        Assert.Equal("None", _game.DeviceName);
+        Assert.Null(_game.DeviceFullName);
 
-        Assert.Equal("ahb", Shown);
-        Assert.Equal("c", Assert.Single(_game.HiddenDevices).Id);
+        var announced = new List<string?>();
+        _game.PropertyChanged += (_, e) => announced.Add(e.PropertyName);
+        _game.Update(Channel(ChannelId.Game, [Device("a", available: false), Device("b", inUse: true)]));
+        Assert.Equal("b", _game.DeviceName);
+        Assert.Equal("b (Full)", _game.DeviceFullName);
+        Assert.Contains(nameof(_game.DeviceName), announced);
+        Assert.Contains(nameof(_game.DeviceFullName), announced);
+    }
+
+    [Theory]
+    [InlineData(0, "ahbc")]
+    [InlineData(1, "bahc")]
+    [InlineData(2, "cahb")]
+    public void Using_a_device_puts_it_first(int row, string expected)
+    {
+        _game.UseDevice(_game.Devices[row]);
+
+        Assert.Equal(expected, Order);
+        Assert.Equal(expected.Replace("h", ""), Shown);
     }
 
     [Fact]
-    public void Showing_the_last_hidden_device_closes_the_list()
+    public void Adding_and_removing_show_at_once()
     {
-        _game.IsExpanded = true;
-        _game.Update(Channel(ChannelId.Game, [Device("a"), Device("h")]));
-        Assert.False(_game.IsExpanded);
+        _game.OtherDevices[0].Add.Execute(null);
+        Assert.Equal("abch", Shown);
+        Assert.Empty(_game.OtherDevices);
+        Assert.True(_settings[ChannelId.Game].Devices[^1] is { Id: "h", Enabled: true });
 
-        _game.Update(Channel(ChannelId.Game, [Device("a"), Device("h", hidden: true)]));
-        Assert.Empty(_game.HiddenDevices);
+        _game.Devices[0].Remove.Execute(null);
+        Assert.Equal("bch", Shown);
+        Assert.Equal("a", Assert.Single(_game.OtherDevices).Id);
+        Assert.True(_settings[ChannelId.Game].Devices[^1] is { Id: "a", Enabled: false });
     }
 
     [Fact]
-    public void Hidden_devices_do_not_step()
+    public void Devices_on_offer_do_not_move()
     {
-        _game.IsExpanded = true;
-        _game.MoveDevice(_game.HiddenDevices[0], 1);
+        _game.MoveDevice(_game.OtherDevices[0], 1);
+        _game.UseDevice(_game.OtherDevices[0]);
         _game.MoveDevice(_game.Devices[2], 1);
 
         Assert.Equal(0, _edits);
@@ -156,7 +172,7 @@ public class ChannelViewModelTests
     [InlineData(2, -1, "ahcb")]
     [InlineData(0, -1, "ahbc")]
     [InlineData(2, 1, "ahbc")]
-    public void Steps_move_past_one_visible_device(int row, int step, string expected)
+    public void Steps_move_past_one_enabled_device(int row, int step, string expected)
     {
         _game.MoveDevice(_game.Devices[row], step);
 

@@ -6,7 +6,7 @@ public class ChannelViewEditorTests
         ChannelId.Game,
         0.5,
         false,
-        [.. "abc".Select(id => new DeviceView($"{id}", $"{id}", $"{id}", true, false, true, false))],
+        [.. "abc".Select(id => new DeviceView($"{id}", $"{id}", $"{id}", true, true, false))],
         [App("b.exe", "Beta"), App("d.exe", "delta")]);
 
     private static AppView App(string key, string name) => new(key, name, true, false);
@@ -25,6 +25,21 @@ public class ChannelViewEditorTests
 
         Assert.Equal(expected, string.Concat(ChannelViewEditor.MoveDevice(Start, device, before).Devices.Select(d => d.Id)));
         Assert.Equal(expected, string.Concat(SettingsEditor.MoveDevice(settings, ChannelId.Game, device, before)[ChannelId.Game].Devices.Select(d => d.Id)));
+    }
+
+    [Theory]
+    [InlineData("a", false, "bca")]
+    [InlineData("a", true, "abc")]
+    [InlineData("missing", false, "abc")]
+    public void Enables_a_device_as_the_settings_will(string device, bool enabled, string expected)
+    {
+        var settings = new MixerSettings().With(ChannelId.Game, c => c with { Devices = [.. "abc".Select(id => new DeviceEntry($"{id}", $"{id}", $"{id}"))] });
+        var view = ChannelViewEditor.SetDeviceEnabled(Start, device, enabled);
+        var made = SettingsEditor.SetDeviceEnabled(settings, ChannelId.Game, device, enabled)[ChannelId.Game];
+
+        Assert.Equal(expected, string.Concat(view.Devices.Select(d => d.Id)));
+        Assert.Equal(expected, string.Concat(made.Devices.Select(d => d.Id)));
+        Assert.Equal(made.Devices.Select(d => d.Enabled), view.Devices.Select(d => d.IsEnabled));
     }
 
     [Fact]

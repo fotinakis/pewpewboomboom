@@ -64,7 +64,7 @@ public class MixerEngineTests
         Assert.Equal("speakers", _audio.App("game.exe").DeviceId);
         Assert.Equal("headphones", _audio.App("discord.exe").DeviceId);
 
-        _engine.Edit(s => SettingsEditor.SetDeviceEnabled(s, ChannelId.Game, "headphones", true));
+        _engine.Edit(s => SettingsEditor.MoveDevice(SettingsEditor.SetDeviceEnabled(s, ChannelId.Game, "headphones", true), ChannelId.Game, "headphones", "speakers"));
         _engine.Reconcile();
         AssertAllOn("headphones");
     }
@@ -245,7 +245,7 @@ public class MixerEngineTests
     [Fact]
     public void Turning_a_mic_back_on_unmutes_it()
     {
-        MixerSettings All(MixerSettings s, bool on) => SettingsEditor.SetDeviceEnabled(SettingsEditor.SetDeviceEnabled(s, ChannelId.Mic, "webcam", on), ChannelId.Mic, "headset mic", on);
+        MixerSettings All(MixerSettings s, bool on) => SettingsEditor.SetDeviceEnabled(SettingsEditor.SetDeviceEnabled(s, ChannelId.Mic, "headset mic", on), ChannelId.Mic, "webcam", on);
         _engine.Edit(s => All(s, false));
         _engine.Reconcile();
         Assert.True(_audio.Devices.Single(d => d.Id == "headset mic").IsMuted);

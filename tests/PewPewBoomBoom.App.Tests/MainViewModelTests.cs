@@ -18,6 +18,15 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void Only_one_list_of_devices_is_open()
+    {
+        _rig.Main.Game.IsChoosing = true;
+        _rig.Main.Chat.IsChoosing = true;
+
+        Assert.Equal([ChannelId.Chat], _rig.Main.Channels.Where(c => c.IsChoosing).Select(c => c.Id));
+    }
+
+    [Fact]
     public void Balance_appears_only_with_a_dial()
     {
         Assert.False(_rig.Main.HasBalance);

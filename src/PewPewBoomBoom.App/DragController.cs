@@ -99,7 +99,7 @@ public sealed class DragController
 
     private void MoveDevice(ChannelControl source, DeviceDrag drag, HeldCopy copy)
     {
-        var inside = new Rect(source.RenderSize).Contains(Surface.TranslatePoint(_mouse, source));
+        var inside = IsOver(source.DeviceMenu);
         int? index = null;
         if (inside)
         {
@@ -116,7 +116,7 @@ public sealed class DragController
 
     private void MoveApp(AppDrag drag)
     {
-        var over = ChannelAt(_mouse)?.DataContext as ChannelViewModel;
+        var over = ChannelUnderMouse()?.DataContext as ChannelViewModel;
         if (drag.WouldMove(over))
         {
             ListMotion.Slide([.. Channels().Select(c => c.AppList)], () => drag.Slot, () => drag.MoveOver(over));
@@ -161,8 +161,7 @@ public sealed class DragController
         if (_source is { } source && _drag is DeviceDrag)
         {
             var scroller = source.DeviceScroller;
-            var mouse = Surface.TranslatePoint(_mouse, source);
-            var step = new Rect(source.RenderSize).Contains(mouse) ? DragMath.ScrollStep(Surface.TranslatePoint(_mouse, scroller).Y, scroller.ActualHeight) : 0;
+            var step = IsOver(source.DeviceMenu) ? DragMath.ScrollStep(Surface.TranslatePoint(_mouse, scroller).Y, scroller.ActualHeight) : 0;
             var offset = Math.Clamp(scroller.VerticalOffset + step, 0, scroller.ScrollableHeight);
             if (offset != scroller.VerticalOffset)
             {
@@ -178,8 +177,9 @@ public sealed class DragController
 
     private static FrameworkElement? Row(ItemsControl list, object item) => list.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
 
-    private ChannelControl? ChannelAt(Point point) =>
-        Channels().FirstOrDefault(c => c.IsVisible && new Rect(c.RenderSize).Contains(Surface.TranslatePoint(point, c)));
+    private ChannelControl? ChannelUnderMouse() => Channels().FirstOrDefault(c => c.IsVisible && IsOver(c));
+
+    private bool IsOver(UIElement element) => new Rect(element.RenderSize).Contains(Surface.TranslatePoint(_mouse, element));
 
     private IEnumerable<ChannelControl> Channels() => Descendants(_root).OfType<ChannelControl>();
 

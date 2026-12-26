@@ -6,7 +6,7 @@ namespace PewPewBoomBoom.App.Tests;
 
 public class DeviceDragTests
 {
-    private readonly Rig _rig = new(Channel(ChannelId.Game, [Device("a"), Device("h", hidden: true), Device("b"), Device("c")]));
+    private readonly Rig _rig = new(Channel(ChannelId.Game, [Device("a"), Device("h", enabled: false), Device("b"), Device("c")]));
 
     private ChannelViewModel Game => _rig.Main.Game;
 
@@ -64,7 +64,7 @@ public class DeviceDragTests
     {
         var drag = new DeviceDrag(Game, Game.Devices[0]);
         drag.MoveTo(1);
-        _rig.Show(Channel(ChannelId.Game, [Device("a"), Device("h", hidden: true), Device("b", inUse: true), Device("c")]));
+        _rig.Show(Channel(ChannelId.Game, [Device("a"), Device("h", enabled: false), Device("b", inUse: true), Device("c")]));
 
         Assert.Equal("bac", Shown);
         Assert.True(Game.Devices[0].IsInUse);

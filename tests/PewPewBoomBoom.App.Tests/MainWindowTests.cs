@@ -21,7 +21,7 @@ public class MainWindowTests
 {
     private static readonly DeviceView[] Outputs =
     [
-        Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV", enabled: false), Device("USB DAC with a very long name", available: false), Device("Virtual Output", hidden: true),
+        Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV", enabled: false), Device("USB DAC with a very long name", available: false), Device("Virtual Output", enabled: false),
     ];
 
     private static ChannelView[] Sample(bool headset) =>
@@ -98,14 +98,27 @@ public class MainWindowTests
 
     private static bool Shows(DependencyObject root, string text) => Find<TextBlock>(root).Any(t => t.IsVisible && t.Text == text);
 
+    internal static ProgressBar Dial(Window window) => Named<ProgressBar>(window, "Balance");
+
+    internal static ChannelControl Column(Window window, ChannelViewModel channel) => Find<ChannelControl>(window).First(c => c.DataContext == channel);
+
+    /// <summary>The channel's column, with its list of devices open.</summary>
+    internal static ChannelControl Open(Window window, ChannelViewModel channel)
+    {
+        channel.IsChoosing = true;
+        Sta.Settle();
+        return Column(window, channel);
+    }
+
     [Fact]
     public void Shows_every_channel_and_the_dial() => WithWindow(
         (window, _) =>
         {
-            Assert.All(new[] { "Master", "Game", "Chat", "Mic", "Aux", "Balance", "Restart app", "80%" }, text => Assert.True(Shows(window, text), text));
+            Assert.All(new[] { "Master", "Game", "Chat", "Mic", "Aux", "Restart app", "80%" }, text => Assert.True(Shows(window, text), text));
             Assert.False(Shows(window, "Routing unavailable"));
             Assert.False(Shows(window, MainWindow.FixedTitle));
             Assert.False(Shows(window, "Virtual Output"));
+            Assert.True(Dial(window).IsVisible);
         },
         "headset-on");
 
@@ -120,7 +133,7 @@ public class MainWindowTests
     /// <summary>Its picture is the one in the README.</summary>
     [Fact]
     public void Shows_a_typical_setup() => WithWindow(
-        (window, _) => Assert.All(new[] { "Wireless Headset", "Speakers", "Webcam", "Discord", "Balance" }, text => Assert.True(Shows(window, text), text)),
+        (window, _) => Assert.All(new[] { "Wireless Headset", "Speakers", "Discord" }, text => Assert.True(Shows(window, text), text)),
         "readme",
         rig =>
         {
@@ -200,7 +213,7 @@ public class MainWindowTests
 
     [Fact]
     public void Shows_the_headset_switched_off() => WithWindow(
-        (window, _) => Assert.True(Shows(window, "Balance")),
+        (window, _) => Assert.True(Dial(window).IsVisible),
         "headset-off",
         rig => rig.Show(new BalanceView(false, 0.2), true, false, Sample(headset: false)));
 
@@ -208,7 +221,7 @@ public class MainWindowTests
     public void Works_without_a_dial_or_aux() => WithWindow(
         (window, _) =>
         {
-            Assert.False(Shows(window, "Balance"));
+            Assert.False(Dial(window).IsVisible);
             Assert.False(Shows(window, "Aux"));
         },
         "no-dial-no-aux",
@@ -222,150 +235,122 @@ public class MainWindowTests
 
         Named<ToggleButton>(window, "Mute Master").IsChecked = true;
         Assert.True(rig.Settings[ChannelId.Master].Muted);
-
-        Named<ToggleButton>(window, "Game: Speakers").IsChecked = false;
-        Assert.False(rig.Main.Game.Devices[1].IsEnabled);
     });
 
     [Fact]
-    public void Show_all_reveals_hidden_devices() => WithWindow(
-        (window, _) =>
-        {
-            Assert.True(Shows(window, "Show less"));
-            Assert.True(Shows(window, "Virtual Output"));
-        },
-        "expanded",
-        rig => rig.Main.Game.IsExpanded = true);
-
-    [Theory]
-    [InlineData(900, 740)]
-    [InlineData(1160, 900)]
-    [InlineData(1700, 1200)]
-    public void Devices_and_Show_less_stay_in_place_while_the_hidden_ones_scroll(double width, double height) => WithWindow(
-        (window, rig) =>
-        {
-            Resize(window, width, height);
-            var game = Find<ChannelControl>(window).First(c => c.DataContext == rig.Main.Game);
-            var expander = Find<ToggleButton>(game).First(b => b.Name == "Expander");
-            var scroller = game.HiddenDeviceScroller;
-            var sliderBefore = Top(Named<Slider>(window, "Game volume"), window);
-
-            expander.IsChecked = true;
-            Sta.Settle();
-            Assert.True(scroller.ScrollableHeight > 0);
-            var position = Top(expander, window);
-            var rows = Find<Grid>(game.DeviceList).Where(g => g.Name == "Device").ToList();
-            var places = rows.Select(r => Top(r, window)).ToList();
-            Assert.Equal(4, rows.Count);
-            if (height >= 900)
-            {
-                Assert.Equal(0, game.DeviceScroller.ScrollableHeight);
-            }
-
-            AssertTidy(window);
-
-            scroller.ScrollToBottom();
-            Sta.Settle();
-            Save(window, $"many-devices-{width}");
-            Assert.Equal(scroller.ScrollableHeight, scroller.VerticalOffset);
-            Assert.Equal(position, Top(expander, window));
-            Assert.Equal(places, rows.Select(r => Top(r, window)));
-            Assert.True(expander.IsVisible);
-
-            expander.IsChecked = false;
-            Sta.Settle();
-            Assert.Equal(sliderBefore, Top(Named<Slider>(window, "Game volume"), window), 1.0);
-        },
-        prepare: rig => rig.Show(Channel(ChannelId.Game, [.. Outputs, .. Enumerable.Range(1, 20).Select(i => Device($"Hidden {i}", hidden: true))])));
-
-    [Fact]
-    public void The_wheel_reaches_the_hidden_devices_from_anywhere_in_the_lists() => WithWindow(
-        (window, rig) =>
-        {
-            var game = Find<ChannelControl>(window).First(c => c.DataContext == rig.Main.Game);
-            var (top, hidden) = (game.DeviceScroller, game.HiddenDeviceScroller);
-            rig.Main.Game.IsExpanded = true;
-            Sta.Settle();
-            Assert.Equal(0, top.ScrollableHeight);
-
-            Wheel(game.DeviceList, -120);
-            var first = hidden.VerticalOffset;
-            Assert.True(first > 0);
-            Wheel(game.HiddenDeviceList, -120);
-            Assert.Equal(first * 2, hidden.VerticalOffset, 1.0);
-            Wheel(game.DeviceList, 120);
-            Assert.Equal(first, hidden.VerticalOffset, 1.0);
-
-            // A list that can scroll keeps the wheel until its end.
-            Resize(window, 900, 740);
-            hidden.ScrollToTop();
-            Sta.Settle();
-            Assert.True(top.ScrollableHeight > 0);
-            Wheel(game.DeviceList, -120);
-            Assert.True(top.VerticalOffset > 0);
-            Assert.Equal(0, hidden.VerticalOffset);
-            top.ScrollToBottom();
-            Sta.Settle();
-            Wheel(game.DeviceList, -120);
-            Assert.True(hidden.VerticalOffset > 0);
-        },
-        prepare: rig => rig.Show(Channel(ChannelId.Game, [.. Outputs, .. Enumerable.Range(1, 20).Select(i => Device($"Hidden {i}", hidden: true))])));
-
-    /// <summary>Turns the wheel over a list, as Windows reports it: first the preview, then the event itself.</summary>
-    private static void Wheel(UIElement over, int delta)
+    public void A_channel_shows_only_the_device_in_use_until_its_list_is_open() => WithWindow((window, rig) =>
     {
-        var preview = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
-        over.RaiseEvent(preview);
-        if (!preview.Handled)
-        {
-            over.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = UIElement.MouseWheelEvent });
-        }
+        var game = Column(window, rig.Main.Game);
+        Assert.True(Shows(game, "Wireless Headset"));
+        Assert.False(Shows(game, "Speakers"));
 
+        game.DeviceButton.IsChecked = true;
         Sta.Settle();
-    }
+        Save(window, "choosing");
+        Assert.All(new[] { "1", "Speakers", "Off", "Add", "Virtual Output" }, text => Assert.True(Shows(game, text), text));
+
+        game.DeviceButton.IsChecked = false;
+        Sta.Settle();
+        Assert.False(Shows(game, "Speakers"));
+    });
+
+    [Fact]
+    public void Add_is_there_only_when_a_device_can_be_added() => WithWindow(
+        (window, rig) => Assert.False(Shows(Column(window, rig.Main.Mic), "Add")),
+        prepare: rig => rig.Main.Mic.IsChoosing = true);
 
     [Theory]
-    [InlineData(900, 740)]
-    [InlineData(1160, 900)]
+    [InlineData(900, 660)]
+    [InlineData(1160, 720)]
     [InlineData(1700, 1200)]
-    public void Short_device_lists_leave_no_gap(double width, double height) => WithWindow(
-        (window, _) =>
+    public void An_open_list_fits_the_window_and_moves_nothing(double width, double height) => WithWindow(
+        (window, rig) =>
         {
             Resize(window, width, height);
-            Save(window, $"few-devices-{width}");
-            AssertTidy(window);
-            foreach (var channel in Find<ChannelControl>(window))
+            Save(window, $"many-devices-closed-{width}");
+            var root = (FrameworkElement)window.Content;
+            foreach (var column in Find<ChannelControl>(window))
             {
-                var slider = Find<Slider>(channel).First();
-                Assert.InRange(Top(slider, window) - Bottom(Find<ToggleButton>(channel).First(b => b.Name == "Expander"), window), 0, 20);
+                var channel = (ChannelViewModel)column.DataContext;
+                var slider = Named<Slider>(window, channel.VolumeName);
+                var before = Top(slider, window);
+                Assert.True(slider.ActualHeight >= 90, $"{slider.ActualHeight}");
+                Open(window, channel);
+                Save(window, $"many-devices-{channel.Name}-{width}");
+                Assert.Equal(before, Top(slider, window));
+                Assert.Equal(before, Top(Find<Slider>(window).First(), window), 1.0);
+
+                var menu = column.DeviceMenu.TransformToAncestor(root).TransformBounds(new Rect(column.DeviceMenu.RenderSize));
+                Assert.True(menu.Left >= 0 && menu.Right <= root.ActualWidth && menu.Bottom <= root.ActualHeight, $"{channel.Name}: {menu}");
+                Assert.True(column.DeviceScroller.ScrollableHeight > 0);
+                Assert.True(column.OtherDeviceScroller.ScrollableHeight > 0);
+                Assert.All(Find<Grid>(column).Where(g => g.Name == "Device"), row => Assert.Equal(46, row.ActualHeight, 1.0));
+
+                // Nothing covers the list.
+                foreach (var corner in new[] { new Point(3, 40), new Point(menu.Width - 3, menu.Height - 40) })
+                {
+                    var hit = (DependencyObject)root.InputHitTest(menu.TopLeft + (Vector)corner);
+                    Assert.True(column.DeviceMenu.IsAncestorOf(hit), channel.Name);
+                }
+
+                channel.IsChoosing = false;
             }
         },
-        prepare: rig => rig.Show(null, true, true, [.. Channels.All.Select(id => Channel(id, [Device("USB DAC with a very long name", available: false), Device("Speakers", inUse: true), Device("TV", hidden: true)]))]));
+        prepare: rig => rig.Show(new BalanceView(true, 0.5), true, true, [.. Channels.All.Select(id => Channel(
+            id,
+            [Device("USB DAC with a very long name that needs two lines", inUse: true), .. Enumerable.Range(1, 8).Select(i => Device($"Output {i}")), .. Enumerable.Range(1, 20).Select(i => Device($"Other {i}", enabled: false))],
+            [.. Enumerable.Range(1, 12).Select(i => new AppView($"{i}.exe", $"App {i}", true, false))]))]));
 
     [Fact]
-    public void An_open_long_list_shrinks_with_the_window() => WithWindow(
+    public void Letting_go_of_a_device_uses_it_and_leaves_the_list_open() => WithWindow(
         (window, rig) =>
         {
-            Resize(window, 1700, 1200);
-            rig.Main.Game.IsExpanded = true;
-            Sta.Settle();
-            Resize(window, 900, 740);
-            AssertTidy(window);
+            Press(Named<Button>(window, "Game: Speakers"));
+            Assert.Equal("Wireless Headset", rig.Main.Game.Devices[0].Name);
+
+            Column(window, rig.Main.Game).RaiseEvent(Mouse(UIElement.MouseUpEvent));
+            Assert.Equal(["Speakers", "Wireless Headset"], rig.Main.Game.Devices.Select(d => d.Name).Take(2));
+            Assert.True(rig.Main.Game.IsChoosing);
+            Assert.Equal(1, rig.Edits);
         },
-        prepare: rig => rig.Show(Channel(ChannelId.Game, [.. Outputs, .. Enumerable.Range(1, 20).Select(i => Device($"Hidden {i}", hidden: true))])));
+        prepare: rig => rig.Main.Game.IsChoosing = true);
 
     [Fact]
-    public void A_hidden_Aux_with_many_devices_leaves_no_gap() => WithWindow(
+    public void The_keyboard_uses_a_device_too() => WithWindow(
         (window, rig) =>
         {
-            double Slider() => Top(Named<Slider>(window, "Master volume"), window);
-            var before = Slider();
-            rig.Main.ShowAux = false;
-            Sta.Settle();
-            Assert.True(Slider() < before - 100);
-            AssertTidy(window);
+            Named<Button>(window, "Game: Speakers").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.Equal("Speakers", rig.Main.Game.Devices[0].Name);
         },
-        prepare: rig => rig.Show(null, true, true, Channel(ChannelId.Master, [Device("Speakers", inUse: true)]), Channel(ChannelId.Aux, [.. Enumerable.Range(1, 6).Select(i => Device($"Output {i}"))])));
+        prepare: rig => rig.Main.Game.IsChoosing = true);
+
+    [Fact]
+    public void Devices_can_be_added_and_removed() => WithWindow(
+        (window, _) =>
+        {
+            Assert.NotNull(Named<Button>(window, "Remove Game: Speakers").Command);
+            Assert.NotNull(Named<Button>(window, "Add Game: TV").Command);
+        },
+        prepare: rig => rig.Main.Game.IsChoosing = true);
+
+    [Fact]
+    public void Clicking_elsewhere_or_Escape_closes_the_list() => WithWindow((window, rig) =>
+    {
+        var game = Column(window, rig.Main.Game);
+        Open(window, rig.Main.Game);
+        game.DeviceMenu.RaiseEvent(Mouse(UIElement.PreviewMouseDownEvent));
+        Assert.True(rig.Main.Game.IsChoosing);
+        game.AppList.RaiseEvent(Mouse(UIElement.PreviewMouseDownEvent));
+        Assert.False(rig.Main.Game.IsChoosing);
+
+        Open(window, rig.Main.Game);
+        game.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, Key.Escape) { RoutedEvent = UIElement.PreviewKeyDownEvent });
+        Assert.False(rig.Main.Game.IsChoosing);
+    });
+
+    private static MouseButtonEventArgs Mouse(RoutedEvent routed) => new(System.Windows.Input.Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routed };
+
+    private static void Press(UIElement element) => element.RaiseEvent(Mouse(UIElement.PreviewMouseDownEvent));
 
     private static void Resize(Window window, double width, double height)
     {
@@ -375,43 +360,6 @@ public class MainWindowTests
     }
 
     private static double Top(FrameworkElement element, Window window) => element.TranslatePoint(default, window).Y;
-
-    private static double Bottom(FrameworkElement element, Window window) => Top(element, window) + element.ActualHeight;
-
-    /// <summary>Sliders line up and stay usable, rows are equally tall, and Show all follows its list.</summary>
-    private static void AssertTidy(Window window)
-    {
-        var channels = Find<ChannelControl>(window).Where(c => c.IsVisible).ToList();
-        var sliders = channels.Select(c => Find<Slider>(c).First()).ToList();
-        Assert.All(sliders, s => Assert.Equal(Top(sliders[0], window), Top(s, window), 1.0));
-        Assert.All(sliders, s => Assert.True(s.ActualHeight >= 90, $"{s.ActualHeight}"));
-        Assert.All(channels.SelectMany(Find<Grid>).Where(g => g.Name == "Device"), row => Assert.Equal(46, row.ActualHeight, 1.0));
-        Assert.All(channels, channel =>
-        {
-            var scroller = channel.HiddenDeviceScroller.IsVisible ? channel.HiddenDeviceScroller : channel.DeviceScroller;
-            var expander = Find<ToggleButton>(channel).First(b => b.Name == "Expander");
-            if (expander.IsVisible)
-            {
-                Assert.Equal(Bottom(scroller, window), Top(expander, window), 1.0);
-                Assert.True(Bottom(expander, window) <= Top(Find<Slider>(channel).First(), window));
-            }
-
-            Assert.True(Bottom(channel, window) <= window.ActualHeight);
-        });
-    }
-
-    [Fact]
-    public void The_dots_open_the_device_menu() => WithWindow((window, rig) =>
-    {
-        var button = Named<Button>(window, "Game: Speakers menu");
-        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Sta.Settle();
-        var menu = button.ContextMenu!;
-        Assert.True(menu.IsOpen);
-        Assert.Equal(["Disable device for this channel", "Disable device for all channels"], menu.Items.Cast<MenuItem>().Select(i => i.Header));
-        Assert.All(menu.Items.Cast<MenuItem>(), i => Assert.NotNull(i.Command));
-        menu.IsOpen = false;
-    });
 
     [Fact]
     public void Closing_only_hides_the_window() => WithWindow((window, _) =>

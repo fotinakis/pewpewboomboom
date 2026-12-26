@@ -16,7 +16,7 @@ public sealed class DeviceDrag : IDrag
 
     public object Slot => _row;
 
-    /// <summary>Opens the slot at a place among the channel's visible devices, or back where it was for null.</summary>
+    /// <summary>Opens the slot at a place among the channel's devices, or back where it was for null.</summary>
     public void MoveTo(int? index)
     {
         _place = PlaceAt(index);
@@ -41,7 +41,7 @@ public sealed class DeviceDrag : IDrag
 
     private (string TargetId, bool Below)? PlaceAt(int? index)
     {
-        var order = _channel.VisibleIds.ToList();
+        var order = _channel.DeviceIds.ToList();
         var others = order.Where(id => id != _row.Id).ToList();
         return index is not { } i || i == order.IndexOf(_row.Id) || others.Count == 0 ? null
             : i <= 0 ? (others[0], false)

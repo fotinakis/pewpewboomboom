@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:PewPewBoomBoom.App"
         Title="PewPewBoomBoom" Icon="/PewPewBoomBoom;component/Assets/app.ico"
-        Width="1160" Height="900" MinWidth="900" MinHeight="740" WindowStartupLocation="CenterScreen"
+        Width="1160" Height="720" MinWidth="900" MinHeight="660" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBrush}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True">
   <Window.Resources>
     <BooleanToVisibilityConverter x:Key="VisibleWhen" />
@@ -74,8 +74,8 @@
       </TextBlock>
     </DockPanel>
 
-    <!-- The columns share the height of the longest device list, so the sliders line up. -->
-    <UniformGrid Grid.Row="1" Rows="1" Margin="-5,0" Grid.IsSharedSizeScope="True">
+    <!-- An open device list can reach over the dial below. -->
+    <UniformGrid Grid.Row="1" Panel.ZIndex="1" Rows="1" Margin="-5,0">
       <local:ChannelControl Margin="5,0" DataContext="{Binding Master}" />
       <local:ChannelControl Margin="5,0" DataContext="{Binding Game}" />
       <local:ChannelControl Margin="5,0" DataContext="{Binding Chat}" />
@@ -115,7 +115,6 @@
           </Style>
         </Grid.Style>
         <DockPanel Margin="14,0">
-          <TextBlock DockPanel.Dock="Left" Text="Balance" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,0" />
           <TextBlock DockPanel.Dock="Left" Text="Game" VerticalAlignment="Center" />
           <TextBlock DockPanel.Dock="Right" Text="Chat" VerticalAlignment="Center" />
           <ProgressBar Style="{DynamicResource Dial}" Margin="14,0" VerticalAlignment="Center" Maximum="100" local:DialMotion.Position="{Binding BalancePosition}" AutomationProperties.Name="Balance" />
@@ -124,6 +123,6 @@
     </Grid>
 
     <!-- What the user is dragging is drawn here, above everything else. -->
-    <Canvas x:Name="DragLayer" Grid.RowSpan="3" IsHitTestVisible="False" />
+    <Canvas x:Name="DragLayer" Grid.RowSpan="3" Panel.ZIndex="2" IsHitTestVisible="False" />
   </Grid>
 </Window>

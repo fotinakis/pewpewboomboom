@@ -2,43 +2,47 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:PewPewBoomBoom.App">
+  <UserControl.Style>
+    <Style TargetType="UserControl">
+      <Style.Triggers>
+        <!-- The open list lies over the next channel. -->
+        <DataTrigger Binding="{Binding IsChoosing}" Value="True">
+          <Setter Property="Panel.ZIndex" Value="1" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Style>
   <UserControl.Resources>
     <BooleanToVisibilityConverter x:Key="VisibleWhen" />
 
+    <Style x:Key="DeviceName" TargetType="TextBlock">
+      <Setter Property="MaxHeight" Value="38" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
     <DataTemplate x:Key="DeviceTemplate">
-      <Grid x:Name="Device" Margin="0,0,0,6" MinHeight="46" ToolTip="{Binding FullName}" Background="Transparent" Cursor="{x:Static local:HandCursors.Open}"
-            MouseLeftButtonDown="OnDevicePress" PreviewKeyDown="OnDeviceKey">
-        <Rectangle x:Name="Outline" RadiusX="6" RadiusY="6" Stroke="{StaticResource LineBrush}" StrokeThickness="1.5" />
-        <DockPanel x:Name="Body" Margin="9,0,2,0">
-          <Button x:Name="Menu" DockPanel.Dock="Right" Width="26" Height="28" Padding="0" Style="{StaticResource FlatButton}"
-                  AutomationProperties.Name="{Binding MenuName}" Click="OnMenuClick">
-            <Path Fill="{StaticResource TextBrush}" Data="M0,2 A2,2 0 1 1 4,2 A2,2 0 1 1 0,2 M6,2 A2,2 0 1 1 10,2 A2,2 0 1 1 6,2 M12,2 A2,2 0 1 1 16,2 A2,2 0 1 1 12,2" />
-            <Button.ContextMenu>
-              <ContextMenu>
-                <MenuItem Header="{Binding HideText}" Command="{Binding ToggleHidden}" />
-                <MenuItem Header="{Binding HideEverywhereText}" Command="{Binding ToggleHiddenEverywhere}" />
-              </ContextMenu>
-            </Button.ContextMenu>
+      <Grid x:Name="Device" Margin="0,0,0,4" Height="46" ToolTip="{Binding FullName}" Background="Transparent">
+        <Rectangle x:Name="Outline" RadiusX="6" RadiusY="6" Stroke="Transparent" StrokeThickness="1.5" />
+        <DockPanel x:Name="Body">
+          <Button DockPanel.Dock="Right" Width="36" Padding="0" Style="{StaticResource FlatButton}" AutomationProperties.Name="{Binding RemoveName}" Command="{Binding Remove}">
+            <Path Data="M0,0 L9,9 M9,0 L0,9" Stroke="{StaticResource QuietBrush}" StrokeThickness="1.5" />
           </Button>
-          <ToggleButton x:Name="Toggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" Tag="{StaticResource AccentBrush}"
-                        AutomationProperties.Name="{Binding AutomationName}" IsChecked="{Binding IsEnabled}" />
-          <TextBlock x:Name="Label" Text="{Binding Name}" Margin="0,4" MaxHeight="38" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
+          <Button x:Name="Use" Tag="{Binding ElementName=Device}" Padding="11,3" HorizontalContentAlignment="Stretch" Style="{StaticResource FlatButton}" Cursor="{x:Static local:HandCursors.Open}" AutomationProperties.Name="{Binding AutomationName}"
+                  PreviewMouseLeftButtonDown="OnDevicePress" Click="OnDeviceClick" PreviewKeyDown="OnDeviceKey">
+            <DockPanel>
+              <TextBlock Text="{Binding Number}" Width="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <TextBlock x:Name="Off" DockPanel.Dock="Right" Text="Off" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
+              <TextBlock Text="{Binding Name}" Style="{StaticResource DeviceName}" />
+            </DockPanel>
+          </Button>
         </DockPanel>
       </Grid>
       <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding IsEnabled}" Value="False">
-          <Setter TargetName="Label" Property="Foreground" Value="{StaticResource QuietBrush}" />
-        </DataTrigger>
         <DataTrigger Binding="{Binding IsAvailable}" Value="False">
-          <Setter TargetName="Outline" Property="StrokeDashArray" Value="3 2" />
-          <Setter TargetName="Label" Property="Foreground" Value="{StaticResource QuietBrush}" />
-          <Setter TargetName="Toggle" Property="Tag" Value="{StaticResource LineBrush}" />
-        </DataTrigger>
-        <DataTrigger Binding="{Binding IsHidden}" Value="True">
-          <Setter TargetName="Outline" Property="Stroke" Value="Transparent" />
-          <Setter TargetName="Label" Property="Foreground" Value="{StaticResource QuietBrush}" />
-          <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
-          <Setter TargetName="Device" Property="Cursor" Value="Arrow" />
+          <Setter TargetName="Use" Property="Foreground" Value="{StaticResource QuietBrush}" />
+          <Setter TargetName="Off" Property="Visibility" Value="Visible" />
         </DataTrigger>
         <DataTrigger Binding="{Binding IsInUse}" Value="True">
           <Setter TargetName="Outline" Property="Stroke" Value="{StaticResource AccentBrush}" />
@@ -50,6 +54,16 @@
           <Setter TargetName="Outline" Property="StrokeDashArray" Value="3 2" />
         </DataTrigger>
       </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="OtherDeviceTemplate">
+      <Button Height="46" Padding="11,3" HorizontalContentAlignment="Stretch" Style="{StaticResource FlatButton}" ToolTip="{Binding FullName}"
+              AutomationProperties.Name="{Binding AddName}" Command="{Binding Add}">
+        <DockPanel>
+          <Path Width="22" VerticalAlignment="Center" Data="M0,4.5 L9,4.5 M4.5,0 L4.5,9" Stroke="{StaticResource QuietBrush}" StrokeThickness="1.5" />
+          <TextBlock Text="{Binding Name}" Style="{StaticResource DeviceName}" />
+        </DockPanel>
+      </Button>
     </DataTemplate>
 
     <DataTemplate x:Key="AppTemplate">
@@ -89,7 +103,7 @@
     </DataTemplate>
   </UserControl.Resources>
 
-  <Border x:Name="Column" Background="{StaticResource PanelBrush}" BorderThickness="2" CornerRadius="8" Padding="10" SizeChanged="OnColumnSizeChanged">
+  <Border Background="{StaticResource PanelBrush}" BorderThickness="2" CornerRadius="8" Padding="10">
     <Border.Style>
       <Style TargetType="Border">
         <Setter Property="BorderBrush" Value="Transparent" />
@@ -100,81 +114,62 @@
         </Style.Triggers>
       </Style>
     </Border.Style>
-    <Grid x:Name="Rows">
+    <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto">
-          <RowDefinition.Style>
-            <Style TargetType="RowDefinition">
-              <Setter Property="SharedSizeGroup" Value="Devices" />
-              <Style.Triggers>
-                <!-- A hidden channel doesn't hold space in the others. -->
-                <DataTrigger Binding="{Binding Visibility, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="Collapsed">
-                  <Setter Property="SharedSizeGroup" Value="{x:Null}" />
-                </DataTrigger>
-              </Style.Triggers>
-            </Style>
-          </RowDefinition.Style>
-        </RowDefinition>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
         <RowDefinition Height="*" MinHeight="110" />
         <RowDefinition Height="Auto" />
-        <RowDefinition Height="150" />
+        <RowDefinition Height="90" />
       </Grid.RowDefinitions>
 
       <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="2,0,0,10" />
 
-      <local:DevicePanes x:Name="DeviceArea" Grid.Row="1" VerticalAlignment="Top" Background="Transparent" PreviewMouseWheel="OnDevicesWheel">
-        <ScrollViewer x:Name="DeviceScroller" VerticalScrollBarVisibility="Auto" Focusable="False">
-          <ItemsControl x:Name="DeviceList" ItemsSource="{Binding Devices}" ItemTemplate="{StaticResource DeviceTemplate}" Focusable="False" />
-        </ScrollViewer>
-        <Border BorderBrush="{StaticResource RaisedBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0"
-                Visibility="{Binding HasItems, ElementName=HiddenDeviceList, Converter={StaticResource VisibleWhen}}">
-          <ScrollViewer x:Name="HiddenDeviceScroller" VerticalScrollBarVisibility="Auto" Focusable="False">
-            <ItemsControl x:Name="HiddenDeviceList" ItemsSource="{Binding HiddenDevices}" ItemTemplate="{StaticResource DeviceTemplate}" Focusable="False" />
-          </ScrollViewer>
-        </Border>
-        <ToggleButton x:Name="Expander" HorizontalAlignment="Left" Style="{StaticResource FlatButton}" Padding="8,3" Foreground="{StaticResource QuietBrush}"
-                      IsChecked="{Binding IsExpanded}" Visibility="{Binding CanExpand, Converter={StaticResource VisibleWhen}}">
-          <StackPanel Orientation="Horizontal">
-            <Path x:Name="Chevron" Margin="0,1,7,0" VerticalAlignment="Center" StrokeThickness="2" Stroke="{StaticResource QuietBrush}">
-              <Path.Style>
-                <Style TargetType="Path">
-                  <Setter Property="Data" Value="M1,1 L6,6 L11,1" />
-                  <Style.Triggers>
-                    <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                      <Setter Property="Data" Value="M1,6 L6,1 L11,6" />
-                    </DataTrigger>
-                  </Style.Triggers>
-                </Style>
-              </Path.Style>
-            </Path>
-            <TextBlock Text="{Binding ExpandText}" />
-          </StackPanel>
-        </ToggleButton>
-      </local:DevicePanes>
+      <ToggleButton x:Name="DeviceButton" Grid.Row="1" Height="52" Padding="11,4" HorizontalContentAlignment="Stretch" Style="{StaticResource FlatButton}" Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource LineBrush}" ToolTip="{Binding DeviceFullName}"
+                    AutomationProperties.Name="{Binding DeviceButtonName}" IsChecked="{Binding IsChoosing}" Checked="OnMenuOpened" Unchecked="OnMenuClosed">
+        <DockPanel>
+          <Path DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center" Data="M1,1 L6,6 L11,1" Stroke="{StaticResource QuietBrush}" StrokeThickness="2" />
+          <TextBlock Text="{Binding DeviceName}" Style="{StaticResource DeviceName}" />
+        </DockPanel>
+      </ToggleButton>
 
-      <Slider Grid.Row="2" Style="{StaticResource Fader}" Margin="0,8" HorizontalAlignment="Center"
+      <!-- The list lies over the controls below it and can be wider than its channel. A canvas doesn't clip it. -->
+      <Canvas x:Name="MenuLayer" Grid.Row="2" Panel.ZIndex="1" SizeChanged="OnMenuLayerSizeChanged">
+        <Border x:Name="DeviceMenu" Canvas.Top="6" Width="300" KeyboardNavigation.TabNavigation="Cycle" Padding="8" Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8"
+                Visibility="{Binding IsChoosing, Converter={StaticResource VisibleWhen}}">
+          <StackPanel>
+            <ScrollViewer x:Name="DeviceScroller" MaxHeight="250" VerticalScrollBarVisibility="Auto" Focusable="False">
+              <ItemsControl x:Name="DeviceList" ItemsSource="{Binding Devices}" ItemTemplate="{StaticResource DeviceTemplate}" Focusable="False" />
+            </ScrollViewer>
+            <StackPanel Visibility="{Binding HasItems, ElementName=OtherDeviceList, Converter={StaticResource VisibleWhen}}">
+              <Border Height="1" Margin="0,4,0,8" Background="{StaticResource LineBrush}" />
+              <TextBlock Text="Add" Margin="12,0,0,4" Foreground="{StaticResource QuietBrush}" />
+              <ScrollViewer x:Name="OtherDeviceScroller" MaxHeight="138" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ItemsControl x:Name="OtherDeviceList" ItemsSource="{Binding OtherDevices}" ItemTemplate="{StaticResource OtherDeviceTemplate}" Focusable="False" />
+              </ScrollViewer>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Canvas>
+
+      <Slider Grid.Row="3" Style="{StaticResource Fader}" Margin="0,16,0,8" HorizontalAlignment="Center"
               AutomationProperties.Name="{Binding VolumeName}" Value="{Binding Volume}" PreviewMouseWheel="OnFaderWheel" />
 
-      <DockPanel Grid.Row="3" Margin="2,0,0,10">
+      <DockPanel Grid.Row="4" Margin="2,0,0,12">
         <ToggleButton DockPanel.Dock="Right" Content="Mute" Style="{StaticResource MuteButton}" AutomationProperties.Name="{Binding MuteName}" IsChecked="{Binding IsMuted}" />
         <TextBlock Text="{Binding VolumeText}" VerticalAlignment="Center" FontSize="15" Foreground="{StaticResource TextBrush}" />
       </DockPanel>
 
-      <Border Grid.Row="4" BorderBrush="{StaticResource RaisedBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
-        <DockPanel Visibility="{Binding AcceptsApps, Converter={StaticResource VisibleWhen}}">
-          <TextBlock DockPanel.Dock="Top" Text="Apps" Margin="2,0,0,6" Foreground="{StaticResource QuietBrush}" />
-          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-            <ItemsControl x:Name="AppList" ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppTemplate}" Focusable="False">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-            </ItemsControl>
-          </ScrollViewer>
-        </DockPanel>
-      </Border>
+      <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <ItemsControl x:Name="AppList" ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppTemplate}" Focusable="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </ScrollViewer>
     </Grid>
   </Border>
 </UserControl>

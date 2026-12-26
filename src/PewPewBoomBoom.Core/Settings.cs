@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace PewPewBoomBoom.Core;
 
@@ -22,7 +23,13 @@ public static class Channels
 }
 
 /// <summary>A device's place in one channel's order.</summary>
-public sealed record DeviceEntry(string Id, string Name, string FullName, bool Enabled = true, bool Hidden = false);
+/// <param name="Enabled">The channel may use it. Otherwise it is only on offer.</param>
+public sealed record DeviceEntry(string Id, string Name, string FullName, bool Enabled = true)
+{
+    /// <summary>Set only in settings files from 0.4.0 and before, where it also kept a channel from using a device.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Hidden { get; init; }
+}
 
 public sealed record ChannelSettings
 {

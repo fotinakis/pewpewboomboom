@@ -6,20 +6,17 @@ namespace PewPewBoomBoom.App.ViewModels;
 public sealed class DeviceRow : ObservableObject
 {
     private readonly ChannelId _channel;
-    private readonly Action<Func<MixerSettings, MixerSettings>> _edit;
     private DeviceView _view;
+    private int _number;
     private bool _isHeld;
 
-    public DeviceRow(ChannelId channel, DeviceView view, Action<Func<MixerSettings, MixerSettings>> edit)
+    public DeviceRow(ChannelId channel, DeviceView view, Action<string, bool> setEnabled)
     {
         _channel = channel;
         _view = view;
-        _edit = edit;
-        ToggleHidden = new Command(() => _edit(s => SettingsEditor.SetDeviceHidden(s, _channel, Id, !IsHidden)));
-        ToggleHiddenEverywhere = new Command(() => _edit(s => SettingsEditor.SetDeviceHiddenEverywhere(s, Id, !IsHidden)));
+        Add = new Command(() => setEnabled(Id, true));
+        Remove = new Command(() => setEnabled(Id, false));
     }
-
-    public ChannelId Channel => _channel;
 
     public string Id => _view.Id;
 
@@ -29,23 +26,16 @@ public sealed class DeviceRow : ObservableObject
 
     public string AutomationName => $"{_channel}: {Name}";
 
-    public string MenuName => $"{AutomationName} menu";
+    public string AddName => $"Add {AutomationName}";
 
-    public bool IsEnabled
+    public string RemoveName => $"Remove {AutomationName}";
+
+    /// <summary>The place in the channel's order, from 1. The first device that is on is the one in use.</summary>
+    public int Number
     {
-        get => _view.IsEnabled;
-        set
-        {
-            if (value != _view.IsEnabled)
-            {
-                _view = _view with { IsEnabled = value };
-                Notify();
-                _edit(s => SettingsEditor.SetDeviceEnabled(s, _channel, Id, value));
-            }
-        }
+        get => _number;
+        set => Set(ref _number, value);
     }
-
-    public bool IsHidden => _view.IsHidden;
 
     public bool IsAvailable => _view.IsAvailable;
 
@@ -58,13 +48,9 @@ public sealed class DeviceRow : ObservableObject
         set => Set(ref _isHeld, value);
     }
 
-    public string HideText => IsHidden ? "Enable device for this channel" : "Disable device for this channel";
+    public Command Add { get; }
 
-    public string HideEverywhereText => IsHidden ? "Enable device for all channels" : "Disable device for all channels";
-
-    public Command ToggleHidden { get; }
-
-    public Command ToggleHiddenEverywhere { get; }
+    public Command Remove { get; }
 
     public void Update(DeviceView view)
     {

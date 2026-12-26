@@ -39,7 +39,7 @@ public static class DeviceCatalog
                 ? result.Replace(missing[0], missing[0] with { Id = device.Id, Name = device.Name, FullName = device.FullName })
 
                 // Virtual devices usually belong to another mixer, so they start out of the way.
-                : result.Add(new DeviceEntry(device.Id, device.Name, device.FullName, Hidden: device.IsVirtual && hasPhysical));
+                : result.Add(new DeviceEntry(device.Id, device.Name, device.FullName, Enabled: !device.IsVirtual || !hasPhysical));
         }
 
         return result;

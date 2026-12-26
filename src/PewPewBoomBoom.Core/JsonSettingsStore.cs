@@ -33,7 +33,7 @@ public sealed class JsonSettingsStore(string path) : ISettingsStore
 
     public void Save(MixerSettings settings) => JsonFile.Write(path, settings);
 
-    /// <summary>A hand-edited file can have gaps and out-of-range levels.</summary>
+    /// <summary>A hand-edited file can have gaps and out-of-range levels. An older one can have hidden devices.</summary>
     private static MixerSettings Repair(MixerSettings settings) => settings with
     {
         Channels = Channels.All.ToImmutableDictionary(id => id, id => Repair(settings.Channels?.GetValueOrDefault(id))),
@@ -47,6 +47,6 @@ public sealed class JsonSettingsStore(string path) : ISettingsStore
         : channel with
         {
             Volume = Math.Clamp(channel.Volume, 0, 1),
-            Devices = [.. (channel.Devices ?? []).Where(d => d?.Id is not null).DistinctBy(d => d.Id)],
+            Devices = [.. (channel.Devices ?? []).Where(d => d?.Id is not null).DistinctBy(d => d.Id).Select(d => d.Hidden ? d with { Enabled = false, Hidden = false } : d)],
         };
 }

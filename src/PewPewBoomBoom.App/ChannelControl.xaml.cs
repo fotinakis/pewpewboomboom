@@ -9,7 +9,7 @@ namespace PewPewBoomBoom.App;
 /// <summary>Draws one channel and passes presses on its rows to the <see cref="DragController"/>.</summary>
 public partial class ChannelControl : UserControl
 {
-    private (FrameworkElement Item, Point At)? _press;
+    private (FrameworkElement Item, Point At, Action? Click)? _press;
 
     public ChannelControl() => InitializeComponent();
 
@@ -19,38 +19,59 @@ public partial class ChannelControl : UserControl
 
     private static T Row<T>(object sender) => (T)((FrameworkElement)sender).DataContext;
 
-    /// <summary>Lets the device lists grow until the slider is at its smallest. Longer lists scroll.</summary>
-    private void OnColumnSizeChanged(object sender, SizeChangedEventArgs e)
+    /// <summary>The open list closes like a menu: with Escape, a click elsewhere, or by leaving the window.</summary>
+    private void OnMenuOpened(object sender, RoutedEventArgs e)
     {
-        var rows = Rows.RowDefinitions;
-        var frame = Column.Padding.Top + Column.Padding.Bottom + Column.BorderThickness.Top + Column.BorderThickness.Bottom;
-        var others = rows[0].ActualHeight + rows[2].MinHeight + rows[3].ActualHeight + rows[4].ActualHeight;
-        DeviceArea.MaxHeight = Math.Max(0, Column.ActualHeight - frame - others);
-    }
-
-    private void OnMenuClick(object sender, RoutedEventArgs e)
-    {
-        var button = (Button)sender;
-        button.ContextMenu!.DataContext = button.DataContext;
-        button.ContextMenu.PlacementTarget = button;
-        button.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-        button.ContextMenu.IsOpen = true;
-    }
-
-    /// <summary>Scrolls the list under the mouse, or the other one when that one can't go further.</summary>
-    private void OnDevicesWheel(object sender, MouseWheelEventArgs e)
-    {
-        var overHidden = e.OriginalSource is Visual source && HiddenDeviceScroller.IsAncestorOf(source);
-        var (under, other) = overHidden ? (HiddenDeviceScroller, DeviceScroller) : (DeviceScroller, HiddenDeviceScroller);
-        if (!CanScroll(under, e.Delta) && CanScroll(other, e.Delta))
+        PlaceMenu();
+        if (Window.GetWindow(this) is { } window)
         {
-            other.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+            window.PreviewMouseDown += OnWindowMouseDown;
+            window.PreviewKeyDown += OnWindowKeyDown;
+            window.Deactivated += OnWindowDeactivated;
+        }
+    }
+
+    private void OnMenuClosed(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is { } window)
+        {
+            window.PreviewMouseDown -= OnWindowMouseDown;
+            window.PreviewKeyDown -= OnWindowKeyDown;
+            window.Deactivated -= OnWindowDeactivated;
+        }
+    }
+
+    private void OnWindowMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is Visual source && !DeviceMenu.IsAncestorOf(source) && !DeviceButton.IsAncestorOf(source))
+        {
+            DeviceButton.IsChecked = false;
+        }
+    }
+
+    private void OnWindowKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            DeviceButton.IsChecked = false;
+            DeviceButton.Focus();
             e.Handled = true;
         }
     }
 
-    private static bool CanScroll(ScrollViewer list, int delta) =>
-        list.IsVisible && (delta > 0 ? list.VerticalOffset > 0 : list.VerticalOffset < list.ScrollableHeight);
+    private void OnWindowDeactivated(object? sender, EventArgs e) => DeviceButton.IsChecked = false;
+
+    private void OnMenuLayerSizeChanged(object sender, SizeChangedEventArgs e) => PlaceMenu();
+
+    /// <summary>Lines the list up with its button, or with the window's edge when it doesn't fit.</summary>
+    private void PlaceMenu()
+    {
+        if (Window.GetWindow(this)?.Content is FrameworkElement root)
+        {
+            var room = root.ActualWidth - MenuLayer.TranslatePoint(default, root).X;
+            Canvas.SetLeft(DeviceMenu, Math.Min(0, room - DeviceMenu.Width));
+        }
+    }
 
     private void OnFaderWheel(object sender, MouseWheelEventArgs e)
     {
@@ -58,21 +79,23 @@ public partial class ChannelControl : UserControl
         e.Handled = true;
     }
 
+    /// <summary>A press can begin a drag, so the button is clicked only when the mouse lets go.</summary>
     private void OnDevicePress(object sender, MouseButtonEventArgs e)
     {
-        if (!Row<DeviceRow>(sender).IsHidden)
-        {
-            Press(sender, e);
-        }
+        var button = (Button)sender;
+        Press(button.Tag, e, () => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+        e.Handled = true;
     }
+
+    private void OnDeviceClick(object sender, RoutedEventArgs e) => Channel?.UseDevice(Row<DeviceRow>(sender));
 
     private void OnAppPress(object sender, MouseButtonEventArgs e) => Press(sender, e);
 
     // Capturing from the press on means a fast flick can't leave the row before the drag begins.
-    private void Press(object sender, MouseButtonEventArgs e)
+    private void Press(object sender, MouseButtonEventArgs e, Action? click = null)
     {
         var item = (FrameworkElement)sender;
-        _press = (item, e.GetPosition(item));
+        _press = (item, e.GetPosition(item), click);
         Cursor = HandCursors.Closed;
         CaptureMouse();
     }
@@ -100,6 +123,7 @@ public partial class ChannelControl : UserControl
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
+        _press?.Click?.Invoke();
         _press = null;
         if (Drags is { } drags && drags.IsHeldBy(this))
         {

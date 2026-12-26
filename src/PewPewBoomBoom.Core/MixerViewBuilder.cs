@@ -24,7 +24,7 @@ public static class MixerViewBuilder
                 settings[id].Volume,
                 settings[id].Muted,
                 [.. settings[id].Devices.Select(d => new DeviceView(
-                    d.Id, names[id.Flow()][d.Id], d.FullName, d.Enabled, d.Hidden, availableIds.Contains(d.Id), d.Id == targets[id]))],
+                    d.Id, names[id.Flow()][d.Id], d.FullName, d.Enabled, availableIds.Contains(d.Id), d.Id == targets[id]))],
                 ChannelViewEditor.InOrder(apps[id])))],
             Balance(extras),
             Batteries(settings, devices, names, extras),

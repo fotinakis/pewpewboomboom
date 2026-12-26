@@ -22,6 +22,10 @@ public sealed class MainViewModel : ObservableObject
         CheckForUpdates = new Command(checkForUpdates);
         CanCheckForUpdates = canCheckForUpdates;
         Channels = [.. Core.Channels.All.Select(id => new ChannelViewModel(id, edit))];
+        foreach (var channel in Channels)
+        {
+            channel.PropertyChanged += (_, e) => CloseOthers(channel, e.PropertyName);
+        }
     }
 
     public IReadOnlyList<ChannelViewModel> Channels { get; }
@@ -136,6 +140,18 @@ public sealed class MainViewModel : ObservableObject
             Notify(nameof(HasBalance));
             Notify(nameof(IsBalanceActive));
             Notify(nameof(BalancePosition));
+        }
+    }
+
+    /// <summary>Only one list of devices is open at a time.</summary>
+    private void CloseOthers(ChannelViewModel channel, string? changed)
+    {
+        if (changed == nameof(ChannelViewModel.IsChoosing) && channel.IsChoosing)
+        {
+            foreach (var other in Channels.Where(c => c != channel))
+            {
+                other.IsChoosing = false;
+            }
         }
     }
 }

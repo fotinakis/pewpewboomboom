@@ -13,7 +13,7 @@ public class MixerViewTests
     public void Devices_keep_their_order_and_show_their_state()
     {
         var devices = Channel(View(Build.Settings((ChannelId.Game, ["h", "s"]))), ChannelId.Game).Devices;
-        Assert.Equal([new DeviceView("h", "h", "h", true, false, false, false), new DeviceView("s", "s", "s", true, false, true, true)], devices);
+        Assert.Equal([new DeviceView("h", "h", "h", true, false, false), new DeviceView("s", "s", "s", true, true, true)], devices);
     }
 
     [Fact]

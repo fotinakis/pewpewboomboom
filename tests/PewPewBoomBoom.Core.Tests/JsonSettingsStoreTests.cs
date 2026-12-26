@@ -16,7 +16,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
     {
         var settings = SettingsEditor.PinApp(Build.Settings((ChannelId.Game, ["b", "a"])), "x.exe", "X", ChannelId.Chat);
         settings = SettingsEditor.PinApp(settings, "m.exe", "M", ChannelId.Master);
-        settings = SettingsEditor.SetDeviceHidden(SettingsEditor.SetDeviceEnabled(settings, ChannelId.Game, "b", false), ChannelId.Game, "a", true);
+        settings = SettingsEditor.SetDeviceEnabled(settings, ChannelId.Game, "b", false);
         settings = SettingsEditor.SetShowAux(SettingsEditor.SetMuted(SettingsEditor.SetVolume(settings, ChannelId.Mic, 0.25), ChannelId.Aux, true), false);
         var store = new JsonSettingsStore(File);
         store.Save(settings);
@@ -54,6 +54,28 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.Single(settings[ChannelId.Game].Devices);
         Assert.Empty(settings[ChannelId.Aux].Devices);
         Assert.Equal(["z.exe"], settings.Pins.Keys);
+    }
+
+    /// <summary>Up to 0.4.0, a device could be switched off, hidden, or both.</summary>
+    [Fact]
+    public void Device_choices_from_older_versions_carry_over()
+    {
+        Directory.CreateDirectory(_folder);
+        System.IO.File.WriteAllText(File, """
+            {"version":1,"channels":{"game":{"volume":1,"devices":[
+              {"id":"hidden","name":"H","fullName":"H","enabled":true,"hidden":true},
+              {"id":"headset","name":"W","fullName":"W","enabled":true,"hidden":false},
+              {"id":"off","name":"O","fullName":"O","enabled":false,"hidden":false},
+              {"id":"speakers","name":"S","fullName":"S","enabled":true,"hidden":false},
+              {"id":"both","name":"B","fullName":"B","enabled":false,"hidden":true}]}}}
+            """);
+        var store = new JsonSettingsStore(File);
+        var settings = store.Load();
+        Assert.Equal(["headset", "speakers"], settings[ChannelId.Game].Devices.Where(d => d.Enabled).Select(d => d.Id));
+        Assert.Equal(["hidden", "off", "both"], settings[ChannelId.Game].Devices.Where(d => !d.Enabled).Select(d => d.Id));
+
+        store.Save(settings);
+        Assert.DoesNotContain("hidden\":", System.IO.File.ReadAllText(File));
     }
 
     public void Dispose()

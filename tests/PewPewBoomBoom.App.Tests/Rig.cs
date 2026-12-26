@@ -36,8 +36,8 @@ internal sealed class Rig
 
     public int Checks { get; private set; }
 
-    public static DeviceView Device(string id, bool enabled = true, bool hidden = false, bool available = true, bool inUse = false) =>
-        new(id, id, $"{id} (Full)", enabled, hidden, available, inUse);
+    public static DeviceView Device(string id, bool enabled = true, bool available = true, bool inUse = false) =>
+        new(id, id, $"{id} (Full)", enabled, available, inUse);
 
     public static ChannelView Channel(ChannelId id, IReadOnlyList<DeviceView>? devices = null, IReadOnlyList<AppView>? apps = null, double volume = 0.5, bool muted = false) =>
         new(id, volume, muted, devices ?? [], apps ?? []);

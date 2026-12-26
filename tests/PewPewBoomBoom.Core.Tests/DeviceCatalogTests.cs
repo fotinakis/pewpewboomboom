@@ -22,12 +22,12 @@ public class DeviceCatalogTests
         Assert.Equal(["m"], DeviceCatalog.Sync(new MixerSettings(), Build.Snapshot([Build.Device("a"), Build.Device("m", DeviceFlow.Capture)])).Ids(ChannelId.Mic));
 
     [Fact]
-    public void Virtual_devices_start_hidden_unless_nothing_else_exists()
+    public void Virtual_devices_start_disabled_unless_nothing_else_exists()
     {
         var mixed = DeviceCatalog.Sync(new MixerSettings(), Build.Snapshot([Device("v", "V", isVirtual: true), Device("r", "R")]));
-        Assert.Equal(["v"], mixed[ChannelId.Game].Devices.Where(d => d.Hidden).Select(d => d.Id));
+        Assert.Equal(["v"], mixed[ChannelId.Game].Devices.Where(d => !d.Enabled).Select(d => d.Id));
         var only = DeviceCatalog.Sync(new MixerSettings(), Build.Snapshot([Device("v", "V", isVirtual: true)]));
-        Assert.False(only[ChannelId.Game].Devices[0].Hidden);
+        Assert.True(only[ChannelId.Game].Devices[0].Enabled);
     }
 
     [Fact]
@@ -43,8 +43,9 @@ public class DeviceCatalogTests
         var before = DeviceCatalog.Sync(new MixerSettings(), Build.Snapshot([Device("old", "USB"), Device("x", "X")]));
         before = SettingsEditor.SetDeviceEnabled(before, ChannelId.Game, "old", false);
         var after = DeviceCatalog.Sync(before, Build.Snapshot([Device("new", "USB"), Device("x", "X")]));
-        Assert.Equal(["new", "x"], after.Ids(ChannelId.Game));
-        Assert.False(after[ChannelId.Game].Devices[0].Enabled);
+        Assert.Equal(["new", "x"], after.Ids(ChannelId.Chat));
+        Assert.Equal(["x", "new"], after.Ids(ChannelId.Game));
+        Assert.False(after[ChannelId.Game].Devices[1].Enabled);
     }
 
     [Fact]

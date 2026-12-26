@@ -48,11 +48,11 @@ public class TargetSelectorTests
     }
 
     [Fact]
-    public void Off_and_hidden_devices_are_skipped()
+    public void Disabled_devices_are_skipped()
     {
         var settings = SettingsEditor.SetDeviceEnabled(Settings, ChannelId.Game, "h", false);
         Assert.Equal("s", Game(settings, "h", "s", "t"));
-        Assert.Equal("t", Game(SettingsEditor.SetDeviceHidden(settings, ChannelId.Game, "s", true), "h", "s", "t"));
+        Assert.Equal("t", Game(SettingsEditor.SetDeviceEnabled(settings, ChannelId.Game, "s", false), "h", "s", "t"));
     }
 }
 

@@ -6,6 +6,8 @@ public class SettingsEditorTests
 {
     private static readonly MixerSettings Start = Build.Settings((ChannelId.Game, ["a", "b", "c"]), (ChannelId.Chat, ["a", "b"]));
 
+    private static IEnumerable<string> Enabled(MixerSettings settings, ChannelId channel) => settings[channel].Devices.Where(d => d.Enabled).Select(d => d.Id);
+
     [Theory]
     [InlineData(-1, 0)]
     [InlineData(0.3, 0.3)]
@@ -14,56 +16,23 @@ public class SettingsEditorTests
         Assert.Equal(expected, SettingsEditor.SetVolume(Start, ChannelId.Game, requested)[ChannelId.Game].Volume);
 
     [Fact]
-    public void Mute_and_toggle_affect_one_channel()
+    public void Mute_and_disable_affect_one_channel()
     {
         var settings = SettingsEditor.SetMuted(SettingsEditor.SetDeviceEnabled(Start, ChannelId.Game, "a", false), ChannelId.Game, true);
         Assert.True(settings[ChannelId.Game].Muted);
-        Assert.False(settings[ChannelId.Game].Devices[0].Enabled);
+        Assert.Equal(["b", "c"], Enabled(settings, ChannelId.Game));
         Assert.False(settings[ChannelId.Chat].Muted);
-        Assert.True(settings[ChannelId.Chat].Devices[0].Enabled);
+        Assert.Equal(["a", "b"], Enabled(settings, ChannelId.Chat));
     }
 
     [Fact]
-    public void Hide_for_one_channel_or_for_all()
+    public void Enabling_a_device_puts_it_last()
     {
-        var one = SettingsEditor.SetDeviceHidden(Start, ChannelId.Game, "a", true);
-        Assert.True(one[ChannelId.Game].Devices[0].Hidden);
-        Assert.False(one[ChannelId.Chat].Devices[0].Hidden);
+        var disabled = SettingsEditor.SetDeviceEnabled(Start, ChannelId.Game, "a", false);
+        Assert.Equal(["b", "c", "a"], Enabled(SettingsEditor.SetDeviceEnabled(disabled, ChannelId.Game, "a", true), ChannelId.Game));
 
-        var all = SettingsEditor.SetDeviceHiddenEverywhere(Start, "a", true);
-        Assert.True(all[ChannelId.Game].Devices[0].Hidden);
-        Assert.True(all[ChannelId.Chat].Devices[0].Hidden);
-        Assert.False(all[ChannelId.Chat].Devices[1].Hidden);
-        Assert.DoesNotContain(SettingsEditor.SetDeviceHiddenEverywhere(all, "a", false)[ChannelId.Game].Devices, d => d.Hidden);
-    }
-
-    [Fact]
-    public void Showing_a_device_switches_it_on()
-    {
-        var off = Channels.All.Aggregate(Start, (s, id) => SettingsEditor.SetDeviceEnabled(s, id, "a", false));
-        var hidden = SettingsEditor.SetDeviceHiddenEverywhere(off, "a", true);
-        Assert.False(hidden[ChannelId.Game].Devices[0].Enabled);
-
-        var one = SettingsEditor.SetDeviceHidden(hidden, ChannelId.Game, "a", false);
-        Assert.True(one[ChannelId.Game].Devices.Single(d => d.Id == "a").Enabled);
-        Assert.False(one[ChannelId.Chat].Devices.Single(d => d.Id == "a").Enabled);
-
-        var all = SettingsEditor.SetDeviceHiddenEverywhere(hidden, "a", false);
-        Assert.True(all[ChannelId.Game].Devices.Single(d => d.Id == "a").Enabled);
-        Assert.True(all[ChannelId.Chat].Devices.Single(d => d.Id == "a").Enabled);
-    }
-
-    [Fact]
-    public void Showing_a_hidden_device_puts_it_last()
-    {
-        var hidden = SettingsEditor.SetDeviceHidden(Start, ChannelId.Game, "a", true);
-        Assert.Equal(["a", "b", "c"], hidden.Ids(ChannelId.Game));
-        Assert.Equal(["b", "c", "a"], SettingsEditor.SetDeviceHidden(hidden, ChannelId.Game, "a", false).Ids(ChannelId.Game));
-
-        // Where it is already shown, it keeps its place.
-        var all = SettingsEditor.SetDeviceHiddenEverywhere(hidden, "a", false);
-        Assert.Equal(["b", "c", "a"], all.Ids(ChannelId.Game));
-        Assert.Equal(["a", "b"], all.Ids(ChannelId.Chat));
+        // One that is already enabled keeps its place.
+        Assert.Same(Start, SettingsEditor.SetDeviceEnabled(Start, ChannelId.Game, "a", true));
     }
 
     [Theory]

@@ -9,10 +9,11 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     private readonly List<Expected> _expected = [];
     private ChannelView? _view;
     private Func<ChannelView, ChannelView>? _preview;
+    private DeviceView? _inUse;
     private double _volume;
     private double? _pendingVolume;
     private bool _isMuted;
-    private bool _isExpanded;
+    private bool _isChoosing;
     private bool _isDropTarget;
 
     public ChannelId Id { get; } = id;
@@ -21,15 +22,22 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
 
     public string VolumeName => $"{Name} volume";
 
+    public string DeviceButtonName => $"{Name} device";
+
     public string MuteName => $"Mute {Name}";
 
     public bool AcceptsApps => Id != ChannelId.Mic;
 
-    /// <summary>The devices that aren't hidden, in their real order.</summary>
+    /// <summary>The devices the channel may use, most preferred first.</summary>
     public ObservableCollection<DeviceRow> Devices { get; } = [];
 
-    /// <summary>The hidden devices while the channel is expanded, or else none.</summary>
-    public ObservableCollection<DeviceRow> HiddenDevices { get; } = [];
+    /// <summary>The devices that can be added.</summary>
+    public ObservableCollection<DeviceRow> OtherDevices { get; } = [];
+
+    /// <summary>The device in use.</summary>
+    public string DeviceName => _inUse?.Name ?? "None";
+
+    public string? DeviceFullName => _inUse?.FullName;
 
     public ObservableCollection<AppRow> Apps { get; } = [];
 
@@ -63,22 +71,12 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         }
     }
 
-    public bool CanExpand => _view?.Devices.Any(d => d.IsHidden) == true;
-
-    public bool IsExpanded
+    /// <summary>The channel's list of devices is open.</summary>
+    public bool IsChoosing
     {
-        get => _isExpanded;
-        set
-        {
-            if (Set(ref _isExpanded, value))
-            {
-                Notify(nameof(ExpandText));
-                UpdateDevices();
-            }
-        }
+        get => _isChoosing;
+        set => Set(ref _isChoosing, value);
     }
-
-    public string ExpandText => IsExpanded ? "Show less" : "Show all";
 
     /// <summary>A held app lands in this channel.</summary>
     public bool IsDropTarget
@@ -87,8 +85,8 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         set => Set(ref _isDropTarget, value);
     }
 
-    /// <summary>The devices that aren't hidden, in their real order.</summary>
-    public IReadOnlyList<string> VisibleIds => [.. _view?.Devices.Where(d => !d.IsHidden).Select(d => d.Id) ?? []];
+    /// <summary>The devices the channel may use, in their real order.</summary>
+    public IReadOnlyList<string> DeviceIds => [.. _view?.Devices.Where(d => d.IsEnabled).Select(d => d.Id) ?? []];
 
     public void Update(ChannelView view)
     {
@@ -109,11 +107,6 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         Set(ref _isMuted, view.IsMuted, nameof(IsMuted));
         UpdateDevices();
         UpdateApps();
-        Notify(nameof(CanExpand));
-        if (!CanExpand)
-        {
-            IsExpanded = false;
-        }
     }
 
     /// <summary>Drops a device above or below another in this channel.</summary>
@@ -125,13 +118,12 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         }
 
         var before = Before(_view, deviceId, targetId, below);
-        var applied = Expect(v => ChannelViewEditor.MoveDevice(v, deviceId, before));
-        edit(s =>
-        {
-            applied();
-            return SettingsEditor.MoveDevice(s, Id, deviceId, before);
-        });
+        Change(v => ChannelViewEditor.MoveDevice(v, deviceId, before), s => SettingsEditor.MoveDevice(s, Id, deviceId, before));
     }
+
+    /// <summary>Adds a device to the ones the channel may use, or takes it out.</summary>
+    public void SetDeviceEnabled(string deviceId, bool enabled) =>
+        Change(v => ChannelViewEditor.SetDeviceEnabled(v, deviceId, enabled), s => SettingsEditor.SetDeviceEnabled(s, Id, deviceId, enabled));
 
     /// <summary>Shows a change without making it. Null goes back to how things are.</summary>
     public void Preview(Func<ChannelView, ChannelView>? change)
@@ -157,7 +149,16 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         return expected.Apply;
     }
 
-    /// <summary>Moves a device one visible place up or down.</summary>
+    /// <summary>Puts a device first, so the channel uses it whenever it is on.</summary>
+    public void UseDevice(DeviceRow row)
+    {
+        if (Devices.Contains(row))
+        {
+            MoveDevice(row.Id, Devices[0].Id, below: false);
+        }
+    }
+
+    /// <summary>Moves a device one place up or down.</summary>
     public void MoveDevice(DeviceRow row, int step)
     {
         var target = Devices.IndexOf(row) + step;
@@ -167,7 +168,18 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         }
     }
 
-    /// <summary>The order includes hidden devices, so "below" means before whatever follows the target there.</summary>
+    /// <summary>Shows a change at once and sends it to the mixer.</summary>
+    private void Change(Func<ChannelView, ChannelView> shown, Func<MixerSettings, MixerSettings> made)
+    {
+        var applied = Expect(shown);
+        edit(s =>
+        {
+            applied();
+            return made(s);
+        });
+    }
+
+    /// <summary>The order includes devices that aren't enabled, so "below" means before whatever follows the target there.</summary>
     private static string? Before(ChannelView view, string deviceId, string targetId, bool below) =>
         below ? view.Devices.Select(d => d.Id).SkipWhile(id => id != targetId).Skip(1).FirstOrDefault(id => id != deviceId) : targetId;
 
@@ -175,13 +187,22 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     {
         if (Shown is { } view)
         {
-            Sync(Devices, view.Devices.Where(d => !d.IsHidden));
-            Sync(HiddenDevices, view.Devices.Where(d => d.IsHidden && IsExpanded));
+            Sync(Devices, view.Devices.Where(d => d.IsEnabled));
+            Sync(OtherDevices, view.Devices.Where(d => !d.IsEnabled));
+            for (var i = 0; i < Devices.Count; i++)
+            {
+                Devices[i].Number = i + 1;
+            }
+
+            if (Set(ref _inUse, view.Devices.FirstOrDefault(d => d.IsInUse), nameof(DeviceName)))
+            {
+                Notify(nameof(DeviceFullName));
+            }
         }
     }
 
     private void Sync(ObservableCollection<DeviceRow> rows, IEnumerable<DeviceView> devices) =>
-        CollectionSync.Update(rows, [.. devices], r => r.Id, d => d.Id, d => new DeviceRow(Id, d, edit), (r, d) => r.Update(d));
+        CollectionSync.Update(rows, [.. devices], r => r.Id, d => d.Id, d => new DeviceRow(Id, d, SetDeviceEnabled), (r, d) => r.Update(d));
 
     private void UpdateApps()
     {

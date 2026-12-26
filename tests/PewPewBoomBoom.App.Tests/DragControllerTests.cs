@@ -12,8 +12,6 @@ public class DragControllerTests
 {
     private static readonly Point Grab = new(12, 10);
 
-    private static ChannelControl Column(MainWindow window, ChannelViewModel channel) => Find<ChannelControl>(window).First(c => c.DataContext == channel);
-
     /// <summary>The row as the template draws it.</summary>
     private static Grid Row(DependencyObject root, object row) => Find<Grid>(root).First(g => g.DataContext == row && g.Name is ("Device" or "Chip"));
 
@@ -26,7 +24,7 @@ public class DragControllerTests
     [Fact]
     public void A_copy_of_the_device_follows_the_mouse_and_the_list_makes_room() => WithWindow((window, rig) =>
     {
-        var column = Column(window, rig.Main.Game);
+        var column = Open(window, rig.Main.Game);
         var item = Row(column, rig.Main.Game.Devices[0]);
         var start = At(window, item, 0, 0);
         window.Drags.Begin(column, item, Grab);
@@ -39,28 +37,28 @@ public class DragControllerTests
         Sta.Settle();
         Save(window, "drag-device");
         Assert.Equal(start + step, Copy(window).Position);
-        Assert.Equal("Sp,Wi,TV,US", Order(rig.Main.Game));
+        Assert.Equal("Sp,Wi,US", Order(rig.Main.Game));
         Assert.Equal(0, rig.Edits);
 
         window.Drags.Drop();
         Assert.False(window.Drags.IsHolding);
         window.Drags.Settle();
         Assert.Empty(window.Drags.Surface.Children);
-        Assert.Equal("Sp,Wi,TV,US", Order(rig.Main.Game));
+        Assert.Equal("Sp,Wi,US", Order(rig.Main.Game));
         Assert.All(rig.Main.Game.Devices, d => Assert.False(d.IsHeld));
         Assert.Equal(1, rig.Edits);
     });
 
     [Fact]
-    public void Leaving_the_channel_sends_a_device_back() => WithWindow((window, rig) =>
+    public void Leaving_the_list_sends_a_device_back() => WithWindow((window, rig) =>
     {
-        var column = Column(window, rig.Main.Game);
+        var column = Open(window, rig.Main.Game);
         window.Drags.Begin(column, Row(column, rig.Main.Game.Devices[0]), Grab);
-        window.Drags.MoveTo(At(window, column, 50, 400));
-        Assert.Equal("Sp,TV,US,Wi", Order(rig.Main.Game));
+        window.Drags.MoveTo(At(window, column.DeviceMenu, 50, 240));
+        Assert.Equal("Sp,US,Wi", Order(rig.Main.Game));
 
-        window.Drags.MoveTo(At(window, Column(window, rig.Main.Chat), 50, 400));
-        Assert.Equal("Wi,Sp,TV,US", Order(rig.Main.Game));
+        window.Drags.MoveTo(At(window, column, 50, 20));
+        Assert.Equal("Wi,Sp,US", Order(rig.Main.Game));
 
         window.Drags.Drop();
         window.Drags.Settle();
@@ -93,7 +91,7 @@ public class DragControllerTests
     [Fact]
     public void A_new_drag_or_a_cancel_leaves_nothing_behind() => WithWindow((window, rig) =>
     {
-        var column = Column(window, rig.Main.Master);
+        var column = Open(window, rig.Main.Master);
         window.Drags.Begin(column, Row(column, rig.Main.Master.Apps[0]), Grab);
         window.Drags.MoveTo(At(window, Column(window, rig.Main.Game), 60, 300));
         window.Drags.Cancel();
@@ -110,7 +108,7 @@ public class DragControllerTests
     [Fact]
     public void Other_rows_slide_and_the_slot_moves_at_once() => WithWindow((window, rig) =>
     {
-        var list = Find<ItemsControl>(Column(window, rig.Main.Game)).First(l => l.Name == "DeviceList");
+        var list = Open(window, rig.Main.Game).DeviceList;
         var (first, second) = (rig.Main.Game.Devices[0], rig.Main.Game.Devices[1]);
         ListMotion.Slide([list], () => first, () => rig.Main.Game.PreviewMove(first.Id, (second.Id, true)));
 
@@ -122,7 +120,7 @@ public class DragControllerTests
     [Fact]
     public void A_copy_without_motion_arrives_at_once() => WithWindow((window, rig) =>
     {
-        var copy = new HeldCopy(Row(window, rig.Main.Game.Devices[0])) { Position = new Point(5, 6) };
+        var copy = new HeldCopy(Row(Open(window, rig.Main.Game), rig.Main.Game.Devices[0])) { Position = new Point(5, 6) };
         var arrived = false;
         copy.GlideTo(new Point(5, 6), () => arrived = true);
 

@@ -17,6 +17,12 @@ public static class ChannelViewEditor
         return view with { Devices = devices };
     }
 
+    /// <summary>A device that is enabled or disabled goes last.</summary>
+    public static ChannelView SetDeviceEnabled(ChannelView view, string deviceId, bool enabled) =>
+        view.Devices.FirstOrDefault(d => d.Id == deviceId) is { } device && device.IsEnabled != enabled
+            ? view with { Devices = [.. view.Devices.Where(d => d != device), device with { IsEnabled = enabled }] }
+            : view;
+
     /// <summary>Adds an app where the channel will list it.</summary>
     public static ChannelView AddApp(ChannelView view, AppView app) =>
         view.Apps.Any(a => a.Key == app.Key) ? view : view with { Apps = InOrder(view.Apps.Append(app)) };

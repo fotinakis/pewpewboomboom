@@ -15,6 +15,7 @@ public sealed record ChannelView(
     IReadOnlyList<DeviceView> Devices,
     IReadOnlyList<AppView> Apps);
 
+/// <param name="IsEnabled">The channel may use it. Otherwise it is only on offer.</param>
 /// <param name="IsAvailable">Connected and switched on.</param>
 /// <param name="IsInUse">The channel plays through this device now.</param>
 public sealed record DeviceView(
@@ -22,7 +23,6 @@ public sealed record DeviceView(
     string Name,
     string FullName,
     bool IsEnabled,
-    bool IsHidden,
     bool IsAvailable,
     bool IsInUse);
 

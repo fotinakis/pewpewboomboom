@@ -1,14 +1,12 @@
 using System.Diagnostics;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using PewPewBoomBoom.Core;
+using static PewPewBoomBoom.App.Tests.MainWindowTests;
 
 namespace PewPewBoomBoom.App.Tests;
 
 public class DialMotionTests
 {
-    private static ProgressBar Dial(MainWindow window) => MainWindowTests.Find<ProgressBar>(window).First(b => AutomationProperties.GetName(b) == "Balance");
-
     private static void WaitFor(ProgressBar dial, double value)
     {
         var watch = Stopwatch.StartNew();
@@ -22,12 +20,12 @@ public class DialMotionTests
     }
 
     [Fact]
-    public void The_knob_starts_in_place() => MainWindowTests.WithWindow(
+    public void The_knob_starts_in_place() => WithWindow(
         (window, _) => Assert.Equal(30, Dial(window).Value, 0.01),
         prepare: rig => rig.Show(new BalanceView(true, 0.3), true, true));
 
     [Fact]
-    public void The_knob_glides_to_the_newest_position() => MainWindowTests.WithWindow((window, rig) =>
+    public void The_knob_glides_to_the_newest_position() => WithWindow((window, rig) =>
     {
         var dial = Dial(window);
         rig.Show(new BalanceView(true, 1), true, true);

@@ -6,44 +6,20 @@ namespace PewPewBoomBoom.App.Tests;
 
 public class DeviceRowTests
 {
-    private MixerSettings _settings = Channels.All.Aggregate(new MixerSettings(), (s, id) => s.With(id, c => c with { Devices = [new DeviceEntry("a", "a", "a")] }));
+    private readonly List<(string Id, bool Enabled)> _sent = [];
 
-    private DeviceRow Row(DeviceView view) => new(ChannelId.Game, view, change => _settings = change(_settings));
-
-    [Fact]
-    public void The_toggle_changes_only_its_channel()
-    {
-        Row(Device("a")).IsEnabled = false;
-
-        Assert.False(_settings[ChannelId.Game].Devices[0].Enabled);
-        Assert.True(_settings[ChannelId.Chat].Devices[0].Enabled);
-    }
+    private DeviceRow Row(DeviceView view) => new(ChannelId.Game, view, (id, enabled) => _sent.Add((id, enabled)));
 
     [Fact]
-    public void Hiding_works_for_one_channel_or_all()
+    public void Add_and_remove_name_the_device()
     {
         var row = Row(Device("a"));
-        Assert.Equal("Disable device for this channel", row.HideText);
-        Assert.Equal("Disable device for all channels", row.HideEverywhereText);
+        row.Add.Execute(null);
+        row.Remove.Execute(null);
 
-        row.ToggleHidden.Execute(null);
-        Assert.Equal([ChannelId.Game], Channels.All.Where(id => _settings[id].Devices[0].Hidden));
-
-        row.ToggleHiddenEverywhere.Execute(null);
-        Assert.All(Channels.All, id => Assert.True(_settings[id].Devices[0].Hidden));
-    }
-
-    [Fact]
-    public void A_hidden_device_can_be_shown_again()
-    {
-        var row = Row(Device("a"));
-        row.ToggleHiddenEverywhere.Execute(null);
-        row.Update(Device("a", hidden: true));
-        Assert.Equal("Enable device for this channel", row.HideText);
-        Assert.Equal("Enable device for all channels", row.HideEverywhereText);
-
-        row.ToggleHiddenEverywhere.Execute(null);
-        Assert.All(Channels.All, id => Assert.False(_settings[id].Devices[0].Hidden));
+        Assert.Equal([("a", true), ("a", false)], _sent);
+        Assert.Equal("Add Game: a", row.AddName);
+        Assert.Equal("Remove Game: a", row.RemoveName);
     }
 
     [Fact]
