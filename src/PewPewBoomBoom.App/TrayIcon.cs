@@ -7,9 +7,6 @@ namespace PewPewBoomBoom.App;
 /// <summary>Keeps the mixer reachable while its window is closed.</summary>
 public sealed class TrayIcon : IDisposable
 {
-    /// <summary>Windows refuses longer text.</summary>
-    private const int LongestText = 127;
-
     private readonly Forms.NotifyIcon _icon;
 
     public TrayIcon(Action open, Action quit)
@@ -21,7 +18,7 @@ public sealed class TrayIcon : IDisposable
         _icon = new Forms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(image, Forms.SystemInformation.SmallIconSize),
-            Text = TextFor(null),
+            Text = TextFor([]),
             ContextMenuStrip = menu,
             Visible = true,
         };
@@ -35,19 +32,10 @@ public sealed class TrayIcon : IDisposable
     }
 
     /// <summary>What the icon says when the mouse rests on it.</summary>
-    public static string TextFor(BatteryView? battery)
-    {
-        if (battery is null)
-        {
-            return "PewPewBoomBoom";
-        }
+    public static string TextFor(IReadOnlyList<BatteryView> batteries) =>
+        batteries.Count == 0 ? "PewPewBoomBoom" : $"PewPewBoomBoom\nBattery {string.Join(", ", batteries.Select(b => $"{b.Percent}%"))}";
 
-        var level = $" {battery.Percent}%";
-        var text = $"PewPewBoomBoom\n{battery.Name}";
-        return text[..Math.Min(text.Length, LongestText - level.Length)] + level;
-    }
-
-    public void ShowBattery(BatteryView? battery) => _icon.Text = TextFor(battery);
+    public void ShowBatteries(IReadOnlyList<BatteryView> batteries) => _icon.Text = TextFor(batteries);
 
     public void Dispose()
     {

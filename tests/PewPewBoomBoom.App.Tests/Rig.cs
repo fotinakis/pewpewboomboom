@@ -30,7 +30,7 @@ internal sealed class Rig
     public int Edits { get; private set; }
 
     /// <summary>What the next view shows.</summary>
-    public BatteryView? Battery { get; set; }
+    public IReadOnlyList<BatteryView> Batteries { get; set; } = [];
 
     public int Installs { get; private set; }
 
@@ -45,5 +45,5 @@ internal sealed class Rig
     public void Show(params ChannelView[] channels) => Show(null, true, true, channels);
 
     public void Show(BalanceView? balance, bool showAux, bool routing, params ChannelView[] channels) =>
-        Main.Update(new MixerView([.. Channels.All.Select(id => channels.FirstOrDefault(c => c.Id == id) ?? Channel(id))], balance, Battery, showAux, routing));
+        Main.Update(new MixerView([.. Channels.All.Select(id => channels.FirstOrDefault(c => c.Id == id) ?? Channel(id))], balance, Batteries, showAux, routing));
 }

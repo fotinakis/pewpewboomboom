@@ -30,21 +30,23 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public void Battery_appears_only_with_a_reading()
+    public void Batteries_are_announced_only_when_they_change()
     {
-        var changed = new List<string?>();
-        _rig.Main.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-        Assert.False(_rig.Main.HasBattery);
+        var changes = 0;
+        _rig.Main.PropertyChanged += (_, e) => changes += e.PropertyName == "Batteries" ? 1 : 0;
+        Assert.Empty(_rig.Main.Batteries);
 
-        _rig.Battery = new BatteryView("Headset", 82);
+        _rig.Batteries = [new BatteryView("Headset", 82)];
         _rig.Show();
-        Assert.True(_rig.Main.HasBattery);
-        Assert.Equal(new BatteryView("Headset", 82), _rig.Main.Battery);
-        Assert.Equal(["Battery", "HasBattery"], changed.Order());
+        Assert.Equal([new BatteryView("Headset", 82)], _rig.Main.Batteries);
+        _rig.Batteries = [new BatteryView("Headset", 82)];
+        _rig.Show();
+        Assert.Equal(1, changes);
 
-        _rig.Battery = null;
+        _rig.Batteries = [];
         _rig.Show();
-        Assert.False(_rig.Main.HasBattery);
+        Assert.Empty(_rig.Main.Batteries);
+        Assert.Equal(2, changes);
     }
 
     [Fact]

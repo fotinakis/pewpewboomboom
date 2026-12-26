@@ -25,6 +25,7 @@ public partial class App : Application
     private readonly SetupProgram _setup = SetupProgram.ForThisApp();
     private SingleInstance? _instance;
     private SteelSeriesExtras? _headset;
+    private BluetoothExtras? _bluetooth;
     private MixerHost? _host;
     private TrayIcon? _tray;
     private MainWindow? _window;
@@ -59,7 +60,8 @@ public partial class App : Application
         };
 
         _headset = new SteelSeriesExtras(new HidHeadsetPortFinder());
-        _host = new MixerHost(() => new WindowsAudioSystem(), new JsonSettingsStore(options.SettingsPath), [_headset]);
+        _bluetooth = new BluetoothExtras(new WindowsBatterySource());
+        _host = new MixerHost(() => new WindowsAudioSystem(), new JsonSettingsStore(options.SettingsPath), [_headset, _bluetooth]);
         var startup = StartupRegistration.ForThisApp();
         if (_setup.IsInstalled)
         {
@@ -82,7 +84,7 @@ public partial class App : Application
         _host.ViewChanged += view => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
         {
             viewModel.Update(view);
-            _tray.ShowBattery(view.Battery);
+            _tray.ShowBatteries(view.Batteries);
         });
         _host.Start();
 
@@ -116,6 +118,7 @@ public partial class App : Application
         _tray?.Dispose();
         _host?.Dispose();
         _headset?.Dispose();
+        _bluetooth?.Dispose();
         _instance?.Dispose();
         _http?.Dispose();
         _releaseKey?.Dispose();

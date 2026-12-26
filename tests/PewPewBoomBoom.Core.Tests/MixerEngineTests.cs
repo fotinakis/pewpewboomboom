@@ -173,9 +173,9 @@ public class MixerEngineTests
         void Charge(int percent, double game) => _extras.Set(new DeviceExtraState(Headset, true, new BalanceDial(game, 1), percent));
         Charge(80, 1);
         Assert.Null(_engine.FollowDial());
-        Assert.Equal(new BatteryView("headphones", 80), _engine.Reconcile().Battery);
+        Assert.Equal([new BatteryView("headphones", 80)], _engine.Reconcile().Batteries);
         Charge(80, 0.5);
-        Assert.Equal(new BatteryView("headphones", 80), _engine.FollowDial()!.Battery);
+        Assert.Equal([new BatteryView("headphones", 80)], _engine.FollowDial()!.Batteries);
     }
 
     [Fact]

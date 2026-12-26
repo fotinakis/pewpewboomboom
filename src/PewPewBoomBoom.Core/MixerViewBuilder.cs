@@ -27,7 +27,7 @@ public static class MixerViewBuilder
                     d.Id, names[id.Flow()][d.Id], d.FullName, d.Enabled, d.Hidden, availableIds.Contains(d.Id), d.Id == targets[id]))],
                 ChannelViewEditor.InOrder(apps[id])))],
             Balance(extras),
-            Battery(settings, devices, names, extras),
+            Batteries(settings, devices, names, extras),
             settings.ShowAux,
             routingAvailable);
     }
@@ -37,25 +37,24 @@ public static class MixerViewBuilder
         running.Select(app => new AppView(app.Key, app.First().AppName, true, stuck.Contains(app.Key)))
             .Concat(settings.Pins.Where(p => p.Value.Channel != ChannelId.Master && !running.Contains(p.Key)).Select(p => new AppView(p.Key, p.Value.Name, false, false)));
 
-    private static BatteryView? Battery(
+    /// <summary>One for each product, in the order of the channels' devices.</summary>
+    private static List<BatteryView> Batteries(
         MixerSettings settings,
         IReadOnlyCollection<AudioDevice> devices,
         Dictionary<DeviceFlow, IReadOnlyDictionary<string, string>> names,
         IReadOnlyCollection<DeviceExtraState> extras)
     {
-        foreach (var extra in extras.Where(e => e.IsPoweredOn != false))
-        {
-            var parts = devices.Where(d => d.IsActive && d.ContainerId == extra.ContainerId).Select(d => d.Id).ToHashSet();
-            var name = Channels.All
-                .SelectMany(c => settings[c].Devices.Where(d => parts.Contains(d.Id)).Select(d => names[c.Flow()][d.Id]))
-                .FirstOrDefault();
-            if (extra.BatteryPercent is { } percent && name is not null)
-            {
-                return new BatteryView(name, percent);
-            }
-        }
-
-        return null;
+        var containers = devices.Where(d => d.IsActive && d.ContainerId is not null).ToDictionary(d => d.Id, d => d.ContainerId);
+        return
+        [
+            .. from part in Channels.All.SelectMany(c => settings[c].Devices.Select(d => (d.Id, Name: names[c.Flow()][d.Id])))
+                   .Where(d => containers.ContainsKey(d.Id))
+                   .DistinctBy(d => containers[d.Id])
+               join extra in extras.Where(e => e.IsPoweredOn != false) on containers[part.Id] equals extra.ContainerId
+               let percent = extra.BatteryPercent
+               where percent is not null
+               select new BatteryView(part.Name, percent ?? 0),
+        ];
     }
 
     public static BalanceView? Balance(IReadOnlyCollection<DeviceExtraState> extras)

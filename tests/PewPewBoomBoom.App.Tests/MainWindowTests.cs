@@ -123,7 +123,7 @@ public class MainWindowTests
         "readme",
         rig =>
         {
-            rig.Battery = new BatteryView("Wireless Headset", 82);
+            rig.Batteries = [new BatteryView("Wireless Headset", 82)];
             rig.Show(
                 new BalanceView(true, 0.4),
                 true,
@@ -143,8 +143,13 @@ public class MainWindowTests
         {
             var level = Find<TextBlock>(window).Single(t => t.IsVisible && t.Text == $"{percent}%");
             Assert.Equal(window.FindResource(brush), level.Foreground);
+            var icon = Named<ProgressBar>(window, "Battery");
+            Assert.Equal(window.FindResource(brush), icon.Foreground);
+            Assert.Equal(percent, icon.Value);
+            Assert.False(Shows((DependencyObject)icon.Parent, "Wireless Headset"));
+            Assert.Equal("Wireless Headset", ((FrameworkElement)icon.Parent).ToolTip);
 
-            rig.Battery = null;
+            rig.Batteries = [];
             rig.Show();
             Sta.Settle();
             Assert.False(level.IsVisible);
@@ -152,7 +157,22 @@ public class MainWindowTests
         $"battery-{percent}",
         rig =>
         {
-            rig.Battery = new BatteryView("Wireless Headset", percent);
+            rig.Batteries = [new BatteryView("Wireless Headset", percent)];
+            rig.Show(new BalanceView(true, 0.5), true, true, Sample(headset: true));
+        });
+
+    [Fact]
+    public void Shows_every_battery() => WithWindow(
+        (window, _) =>
+        {
+            Assert.All(new[] { "82%", "12%" }, level => Assert.Single(Find<TextBlock>(window), t => t.IsVisible && t.Text == level));
+            Assert.Equal(window.FindResource("TextBrush"), Find<TextBlock>(window).Single(t => t.Text == "82%").Foreground);
+            Assert.Equal(window.FindResource("WarningBrush"), Find<TextBlock>(window).Single(t => t.Text == "12%").Foreground);
+        },
+        "batteries",
+        rig =>
+        {
+            rig.Batteries = [new BatteryView("Wireless Headset", 82), new BatteryView("Earbuds", 12)];
             rig.Show(new BalanceView(true, 0.5), true, true, Sample(headset: true));
         });
 
@@ -173,7 +193,7 @@ public class MainWindowTests
         },
         prepare: rig =>
         {
-            rig.Battery = new BatteryView("A wireless headset with a very long name", 100);
+            rig.Batteries = [new BatteryView("A wireless headset with a very long name", 100)];
             rig.Show(null, true, false, Sample(headset: true));
         });
 
