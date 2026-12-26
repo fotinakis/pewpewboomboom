@@ -118,6 +118,17 @@ public class ChannelViewModelTests
     }
 
     [Fact]
+    public void Showing_the_last_hidden_device_closes_the_list()
+    {
+        _game.IsExpanded = true;
+        _game.Update(Channel(ChannelId.Game, [Device("a"), Device("h")]));
+        Assert.False(_game.IsExpanded);
+
+        _game.Update(Channel(ChannelId.Game, [Device("a"), Device("h", hidden: true)]));
+        Assert.Empty(_game.HiddenDevices);
+    }
+
+    [Fact]
     public void Hidden_devices_do_not_step()
     {
         _game.IsExpanded = true;

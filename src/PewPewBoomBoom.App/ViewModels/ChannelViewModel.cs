@@ -110,6 +110,10 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         UpdateDevices();
         UpdateApps();
         Notify(nameof(CanExpand));
+        if (!CanExpand)
+        {
+            IsExpanded = false;
+        }
     }
 
     /// <summary>Drops a device above or below another in this channel.</summary>

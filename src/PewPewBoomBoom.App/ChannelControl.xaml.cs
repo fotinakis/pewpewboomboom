@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using PewPewBoomBoom.App.ViewModels;
 
 namespace PewPewBoomBoom.App;
@@ -35,6 +36,21 @@ public partial class ChannelControl : UserControl
         button.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
         button.ContextMenu.IsOpen = true;
     }
+
+    /// <summary>Scrolls the list under the mouse, or the other one when that one can't go further.</summary>
+    private void OnDevicesWheel(object sender, MouseWheelEventArgs e)
+    {
+        var overHidden = e.OriginalSource is Visual source && HiddenDeviceScroller.IsAncestorOf(source);
+        var (under, other) = overHidden ? (HiddenDeviceScroller, DeviceScroller) : (DeviceScroller, HiddenDeviceScroller);
+        if (!CanScroll(under, e.Delta) && CanScroll(other, e.Delta))
+        {
+            other.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+            e.Handled = true;
+        }
+    }
+
+    private static bool CanScroll(ScrollViewer list, int delta) =>
+        list.IsVisible && (delta > 0 ? list.VerticalOffset > 0 : list.VerticalOffset < list.ScrollableHeight);
 
     private void OnFaderWheel(object sender, MouseWheelEventArgs e)
     {

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
@@ -276,6 +277,52 @@ public class MainWindowTests
             Assert.Equal(sliderBefore, Top(Named<Slider>(window, "Game volume"), window), 1.0);
         },
         prepare: rig => rig.Show(Channel(ChannelId.Game, [.. Outputs, .. Enumerable.Range(1, 20).Select(i => Device($"Hidden {i}", hidden: true))])));
+
+    [Fact]
+    public void The_wheel_reaches_the_hidden_devices_from_anywhere_in_the_lists() => WithWindow(
+        (window, rig) =>
+        {
+            var game = Find<ChannelControl>(window).First(c => c.DataContext == rig.Main.Game);
+            var (top, hidden) = (game.DeviceScroller, game.HiddenDeviceScroller);
+            rig.Main.Game.IsExpanded = true;
+            Sta.Settle();
+            Assert.Equal(0, top.ScrollableHeight);
+
+            Wheel(game.DeviceList, -120);
+            var first = hidden.VerticalOffset;
+            Assert.True(first > 0);
+            Wheel(game.HiddenDeviceList, -120);
+            Assert.Equal(first * 2, hidden.VerticalOffset, 1.0);
+            Wheel(game.DeviceList, 120);
+            Assert.Equal(first, hidden.VerticalOffset, 1.0);
+
+            // A list that can scroll keeps the wheel until its end.
+            Resize(window, 900, 740);
+            hidden.ScrollToTop();
+            Sta.Settle();
+            Assert.True(top.ScrollableHeight > 0);
+            Wheel(game.DeviceList, -120);
+            Assert.True(top.VerticalOffset > 0);
+            Assert.Equal(0, hidden.VerticalOffset);
+            top.ScrollToBottom();
+            Sta.Settle();
+            Wheel(game.DeviceList, -120);
+            Assert.True(hidden.VerticalOffset > 0);
+        },
+        prepare: rig => rig.Show(Channel(ChannelId.Game, [.. Outputs, .. Enumerable.Range(1, 20).Select(i => Device($"Hidden {i}", hidden: true))])));
+
+    /// <summary>Turns the wheel over a list, as Windows reports it: first the preview, then the event itself.</summary>
+    private static void Wheel(UIElement over, int delta)
+    {
+        var preview = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+        over.RaiseEvent(preview);
+        if (!preview.Handled)
+        {
+            over.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = UIElement.MouseWheelEvent });
+        }
+
+        Sta.Settle();
+    }
 
     [Theory]
     [InlineData(900, 740)]
