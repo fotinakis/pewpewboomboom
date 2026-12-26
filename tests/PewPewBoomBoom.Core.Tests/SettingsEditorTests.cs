@@ -34,7 +34,7 @@ public class SettingsEditorTests
         Assert.True(all[ChannelId.Game].Devices[0].Hidden);
         Assert.True(all[ChannelId.Chat].Devices[0].Hidden);
         Assert.False(all[ChannelId.Chat].Devices[1].Hidden);
-        Assert.False(SettingsEditor.SetDeviceHiddenEverywhere(all, "a", false)[ChannelId.Game].Devices[0].Hidden);
+        Assert.DoesNotContain(SettingsEditor.SetDeviceHiddenEverywhere(all, "a", false)[ChannelId.Game].Devices, d => d.Hidden);
     }
 
     [Fact]
@@ -45,12 +45,25 @@ public class SettingsEditorTests
         Assert.False(hidden[ChannelId.Game].Devices[0].Enabled);
 
         var one = SettingsEditor.SetDeviceHidden(hidden, ChannelId.Game, "a", false);
-        Assert.True(one[ChannelId.Game].Devices[0].Enabled);
-        Assert.False(one[ChannelId.Chat].Devices[0].Enabled);
+        Assert.True(one[ChannelId.Game].Devices.Single(d => d.Id == "a").Enabled);
+        Assert.False(one[ChannelId.Chat].Devices.Single(d => d.Id == "a").Enabled);
 
         var all = SettingsEditor.SetDeviceHiddenEverywhere(hidden, "a", false);
-        Assert.True(all[ChannelId.Game].Devices[0].Enabled);
-        Assert.True(all[ChannelId.Chat].Devices[0].Enabled);
+        Assert.True(all[ChannelId.Game].Devices.Single(d => d.Id == "a").Enabled);
+        Assert.True(all[ChannelId.Chat].Devices.Single(d => d.Id == "a").Enabled);
+    }
+
+    [Fact]
+    public void Showing_a_hidden_device_puts_it_last()
+    {
+        var hidden = SettingsEditor.SetDeviceHidden(Start, ChannelId.Game, "a", true);
+        Assert.Equal(["a", "b", "c"], hidden.Ids(ChannelId.Game));
+        Assert.Equal(["b", "c", "a"], SettingsEditor.SetDeviceHidden(hidden, ChannelId.Game, "a", false).Ids(ChannelId.Game));
+
+        // Where it is already shown, it keeps its place.
+        var all = SettingsEditor.SetDeviceHiddenEverywhere(hidden, "a", false);
+        Assert.Equal(["b", "c", "a"], all.Ids(ChannelId.Game));
+        Assert.Equal(["a", "b"], all.Ids(ChannelId.Chat));
     }
 
     [Theory]
