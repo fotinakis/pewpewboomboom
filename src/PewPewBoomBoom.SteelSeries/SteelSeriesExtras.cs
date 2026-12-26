@@ -8,12 +8,16 @@ namespace PewPewBoomBoom.SteelSeries;
 /// can't tell. The headset announces its changes. It is asked for its whole status only at the start and then rarely, in
 /// case an announcement was missed, because status requests may cause crackle.
 /// </summary>
-public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? checkInterval = null) : IDeviceExtras
+/// <param name="finder">Finds the headset's dongle.</param>
+/// <param name="checkInterval">How long after a status reply to ask again.</param>
+/// <param name="replyTimeout">How long the dongle has to take a request, and then to answer it.</param>
+/// <param name="retryInterval">How long to wait before opening the dongle again.</param>
+public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? checkInterval = null, TimeSpan? replyTimeout = null, TimeSpan? retryInterval = null) : IDeviceExtras
 {
-    private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(2);
     private const int MissedRepliesBeforeReopening = 5;
 
+    private readonly TimeSpan _replyTimeout = replyTimeout ?? TimeSpan.FromSeconds(1);
+    private readonly TimeSpan _retryInterval = retryInterval ?? TimeSpan.FromSeconds(2);
     private readonly TimeSpan _checkInterval = checkInterval ?? TimeSpan.FromMinutes(1);
     private readonly CancellationTokenSource _stop = new();
     private volatile IReadOnlyList<DeviceExtraState> _states = [];
@@ -64,7 +68,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? check
             _ready.TrySetResult();
             try
             {
-                await Task.Delay(RetryInterval, stop).ConfigureAwait(false);
+                await Task.Delay(_retryInterval, stop).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -82,7 +86,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? check
             await AskAsync(port, stop).ConfigureAwait(false);
             var answered = false;
             var since = Stopwatch.StartNew();
-            var wait = ReplyTimeout;
+            var wait = _replyTimeout;
             while (await NextAsync(port, wait - since.Elapsed, stop).ConfigureAwait(false) is { } report)
             {
                 // Other programs' replies arrive here too. Any status reply is good.
@@ -112,10 +116,10 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? check
     }
 
     /// <exception cref="OperationCanceledException">The dongle doesn't take the request, so it needs to be opened again.</exception>
-    private static async Task AskAsync(IHeadsetPort port, CancellationToken stop)
+    private async Task AskAsync(IHeadsetPort port, CancellationToken stop)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        timeout.CancelAfter(ReplyTimeout);
+        timeout.CancelAfter(_replyTimeout);
         await port.WriteAsync(Nova5Protocol.StatusRequest(), timeout.Token).ConfigureAwait(false);
     }
 

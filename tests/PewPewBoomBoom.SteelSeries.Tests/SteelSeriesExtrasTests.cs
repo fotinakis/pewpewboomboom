@@ -6,13 +6,16 @@ namespace PewPewBoomBoom.Tests;
 
 public sealed class SteelSeriesExtrasTests : IDisposable
 {
+    private static readonly TimeSpan ReplyTimeout = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromMilliseconds(50);
+
     private readonly FakePort _port = new();
     private readonly SteelSeriesExtras _extras;
     private readonly SemaphoreSlim _changed = new(0);
 
     public SteelSeriesExtrasTests()
     {
-        _extras = new SteelSeriesExtras(_port, TimeSpan.FromMilliseconds(5));
+        _extras = new SteelSeriesExtras(_port, TimeSpan.FromMilliseconds(5), ReplyTimeout, RetryInterval);
         _extras.Changed += () => _changed.Release();
     }
 
@@ -20,6 +23,15 @@ public sealed class SteelSeriesExtrasTests : IDisposable
     {
         Assert.True(await _changed.WaitAsync(TimeSpan.FromSeconds(8)));
         return _extras.States.SingleOrDefault();
+    }
+
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        while (!condition())
+        {
+            await Task.Delay(5, timeout.Token);
+        }
     }
 
     [Fact]
@@ -42,7 +54,7 @@ public sealed class SteelSeriesExtrasTests : IDisposable
     [Fact]
     public async Task Follows_announcements_and_asks_only_once()
     {
-        using var extras = new SteelSeriesExtras(_port);
+        using var extras = new SteelSeriesExtras(_port, replyTimeout: ReplyTimeout);
         extras.Changed += () => _changed.Release();
         async Task<DeviceExtraState> Announced(string report)
         {
@@ -58,7 +70,7 @@ public sealed class SteelSeriesExtrasTests : IDisposable
         Assert.Equal(94, (await Announced("00B75E02")).BatteryPercent);
         Assert.Equal(new DeviceExtraState(_port.ContainerId, false, new BalanceDial(1, 0.5), 94), await Announced("00B90202"));
         Assert.True((await Announced("00B90302")).IsPoweredOn);
-        await Task.Delay(1200);
+        await Task.Delay(3 * ReplyTimeout);
         Assert.Equal(1, _port.Requests);
         Assert.Equal(0, _changed.CurrentCount);
     }
@@ -83,7 +95,10 @@ public sealed class SteelSeriesExtrasTests : IDisposable
         _extras.Start();
         Assert.False((await NextAsync())!.IsPoweredOn);
         _port.Reply = null;
-        await Task.Delay(1500);
+
+        // The first may still get the old reply. Each later one is sent only after the one before went unanswered.
+        var requests = _port.Requests;
+        await UntilAsync(() => _port.Requests >= requests + 3);
         Assert.False(Assert.Single(_extras.States).IsPoweredOn);
     }
 
@@ -95,7 +110,10 @@ public sealed class SteelSeriesExtrasTests : IDisposable
         await NextAsync();
         Assert.True(_extras.Ready.IsCompleted);
         _port.Reply = null;
-        await Task.Delay(6000);
+
+        // It gives up on the silent dongle, opens it again, and gives up once more.
+        var opened = _port.Opened;
+        await UntilAsync(() => _port.Opened >= opened + 2);
         Assert.False(Assert.Single(_extras.States).IsPoweredOn);
     }
 
@@ -134,7 +152,11 @@ public sealed class SteelSeriesExtrasTests : IDisposable
 
         private int _requests;
 
+        private int _opened;
+
         public int Requests => _requests;
+
+        public int Opened => _opened;
 
         public Guid ContainerId { get; } = Guid.NewGuid();
 
@@ -146,7 +168,11 @@ public sealed class SteelSeriesExtrasTests : IDisposable
 
         public volatile Exception? OpenError;
 
-        public IHeadsetPort? Open() => OpenError is { } error ? throw error : IsPlugged ? this : null;
+        public IHeadsetPort? Open()
+        {
+            Interlocked.Increment(ref _opened);
+            return OpenError is { } error ? throw error : IsPlugged ? this : null;
+        }
 
         public void Announce(string report) => _replies.Writer.TryWrite(Convert.FromHexString(report));
 
