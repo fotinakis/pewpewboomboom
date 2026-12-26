@@ -9,11 +9,10 @@ public sealed class SteelSeriesExtrasTests : IDisposable
     private readonly FakePort _port = new();
     private readonly SteelSeriesExtras _extras;
     private readonly SemaphoreSlim _changed = new(0);
-    private TimeSpan _listening = TimeSpan.FromMinutes(5);
 
     public SteelSeriesExtrasTests()
     {
-        _extras = new SteelSeriesExtras(_port, () => new StatusPace(TimeSpan.FromMilliseconds(5), _listening));
+        _extras = new SteelSeriesExtras(_port, TimeSpan.FromMilliseconds(5));
         _extras.Changed += () => _changed.Release();
     }
 
@@ -41,44 +40,27 @@ public sealed class SteelSeriesExtrasTests : IDisposable
     }
 
     [Fact]
-    public async Task A_headset_that_announces_changes_is_left_alone()
+    public async Task Follows_announcements_and_asks_only_once()
     {
-        _port.Reply = "00B003025F036464";
-        _extras.Start();
-        await NextAsync();
-        _port.Reply = "00B003025F036432";
-        _port.Announce("00456432");
-        Assert.Equal(new DeviceExtraState(_port.ContainerId, true, new BalanceDial(1, 0.5), 95), await NextAsync());
-        await Task.Delay(100);
-        var requests = _port.Requests;
+        using var extras = new SteelSeriesExtras(_port);
+        extras.Changed += () => _changed.Release();
+        async Task<DeviceExtraState> Announced(string report)
+        {
+            _port.Announce(report);
+            Assert.True(await _changed.WaitAsync(TimeSpan.FromSeconds(8)));
+            return extras.States.Single();
+        }
 
-        _port.Announce("00B75E02");
-        Assert.Equal(94, (await NextAsync())!.BatteryPercent);
-        _port.Announce("00B90202");
-        Assert.Equal(new DeviceExtraState(_port.ContainerId, false, new BalanceDial(1, 0.5), 94), await NextAsync());
-        _port.Announce("00B90302");
-        Assert.True((await NextAsync())!.IsPoweredOn);
-        await Task.Delay(200);
-        Assert.Equal(requests, _port.Requests);
+        _port.Reply = "00B003025F036464";
+        extras.Start();
+        Assert.True(await _changed.WaitAsync(TimeSpan.FromSeconds(8)));
+        Assert.Equal(new DeviceExtraState(_port.ContainerId, true, new BalanceDial(1, 0.5), 95), await Announced("00456432"));
+        Assert.Equal(94, (await Announced("00B75E02")).BatteryPercent);
+        Assert.Equal(new DeviceExtraState(_port.ContainerId, false, new BalanceDial(1, 0.5), 94), await Announced("00B90202"));
+        Assert.True((await Announced("00B90302")).IsPoweredOn);
+        await Task.Delay(1200);
+        Assert.Equal(1, _port.Requests);
         Assert.Equal(0, _changed.CurrentCount);
-    }
-
-    [Fact]
-    public async Task A_change_that_was_not_announced_is_found_and_brings_back_the_asking()
-    {
-        _listening = TimeSpan.FromMilliseconds(700);
-        _port.Reply = "00B003025F036464";
-        _extras.Start();
-        await NextAsync();
-        _port.Reply = "00B003025E036464";
-        _port.Announce("00B75E02");
-        Assert.Equal(94, (await NextAsync())!.BatteryPercent);
-        await Task.Delay(100);
-        _port.Reply = "00B002025E036464";
-        Assert.False((await NextAsync())!.IsPoweredOn);
-        var requests = _port.Requests;
-        await Task.Delay(400);
-        Assert.True(_port.Requests > requests + 3);
     }
 
     [Fact]

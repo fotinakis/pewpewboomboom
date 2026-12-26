@@ -5,15 +5,16 @@ namespace PewPewBoomBoom.SteelSeries;
 
 /// <summary>
 /// Reports headset power, battery and the balance dial. The dongle stays connected when the headset is off, so Windows
-/// can't tell. The headset announces its changes. It is also asked for its whole status, at first and then as often as
-/// <see cref="StatusPace"/> says.
+/// can't tell. The headset announces its changes. It is asked for its whole status only at the start and then rarely, in
+/// case an announcement was missed, because status requests may cause crackle.
 /// </summary>
-public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, Func<StatusPace>? createPace = null) : IDeviceExtras
+public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? checkInterval = null) : IDeviceExtras
 {
     private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(2);
     private const int MissedRepliesBeforeReopening = 5;
 
+    private readonly TimeSpan _checkInterval = checkInterval ?? TimeSpan.FromMinutes(1);
     private readonly CancellationTokenSource _stop = new();
     private volatile IReadOnlyList<DeviceExtraState> _states = [];
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -74,11 +75,9 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, Func<StatusPace
 
     private async Task FollowAsync(IHeadsetPort port, CancellationToken stop)
     {
-        // What one connection announced says nothing about the next.
-        var pace = createPace?.Invoke() ?? new StatusPace();
         HeadsetStatus? status = null;
         var missed = 0;
-        while (true)
+        while (missed < MissedRepliesBeforeReopening)
         {
             await AskAsync(port, stop).ConfigureAwait(false);
             var answered = false;
@@ -89,14 +88,13 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, Func<StatusPace
                 // Other programs' replies arrive here too. Any status reply is good.
                 if (Nova5Protocol.Parse(report) is { } reply)
                 {
-                    pace.Answered(isNews: status is not null && reply != status);
                     status = reply;
                     answered = true;
-                    missed = 0;
+                    since.Restart();
+                    wait = _checkInterval;
                 }
                 else if (status is not null && Nova5Protocol.Apply(status, report) is { } announced)
                 {
-                    pace.Announced();
                     status = announced;
                 }
                 else
@@ -105,24 +103,11 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, Func<StatusPace
                 }
 
                 Publish(new DeviceExtraState(port.ContainerId, status.IsPoweredOn, status.Dial, status.BatteryPercent));
-                if (answered)
-                {
-                    since.Restart();
-                    wait = pace.Wait;
-                }
             }
 
-            if (!answered)
-            {
-                // One lost reply says nothing about the headset, so the last known state stands.
-                _ready.TrySetResult();
-                if (++missed == MissedRepliesBeforeReopening)
-                {
-                    return;
-                }
-
-                await Task.Delay(pace.Asking, stop).ConfigureAwait(false);
-            }
+            // One lost reply says nothing about the headset, so the last known state stands.
+            _ready.TrySetResult();
+            missed = answered ? 0 : missed + 1;
         }
     }
 
