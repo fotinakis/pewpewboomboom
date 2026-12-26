@@ -11,6 +11,7 @@ public sealed class MixerHost : IDisposable
 {
     private static readonly TimeSpan IdleInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan FollowUpInterval = TimeSpan.FromMilliseconds(15);
+    private static readonly TimeSpan GlideInterval = TimeSpan.FromMilliseconds(10);
     private static readonly TimeSpan FollowUpDuration = TimeSpan.FromMilliseconds(800);
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromMilliseconds(500);
@@ -149,12 +150,12 @@ public sealed class MixerHost : IDisposable
         var unsaved = new Stopwatch();
         var failures = 0;
         var sinceFullPass = new Stopwatch();
-        var onlyAddOnChanged = false;
+        var onlyDialMoved = false;
         while (failures < FailuresBeforeReopening)
         {
             try
             {
-                var view = onlyAddOnChanged && sinceFullPass.Elapsed < IdleInterval ? engine.FollowDial() : null;
+                var view = onlyDialMoved && sinceFullPass.Elapsed < IdleInterval ? engine.FollowDial() : null;
                 if (view is null)
                 {
                     sinceFullPass.Restart();
@@ -182,11 +183,11 @@ public sealed class MixerHost : IDisposable
             }
 
             var following = followUp.IsRunning && followUp.Elapsed < FollowUpDuration;
-            var wait = following ? FollowUpInterval : unsaved.IsRunning ? SaveDelay : IdleInterval;
-            onlyAddOnChanged = false;
+            var wait = engine.IsGliding ? GlideInterval : following ? FollowUpInterval : unsaved.IsRunning ? SaveDelay : IdleInterval;
+            onlyDialMoved = engine.IsGliding && !following;
             if (_work.TryTake(out var action, wait))
             {
-                onlyAddOnChanged = !following;
+                onlyDialMoved = !following;
                 do
                 {
                     if (action is null)
@@ -196,14 +197,14 @@ public sealed class MixerHost : IDisposable
                     else
                     {
                         action(engine);
-                        onlyAddOnChanged = false;
+                        onlyDialMoved = false;
                     }
                 }
                 while (_work.TryTake(out action));
 
                 if (Interlocked.Exchange(ref _audioChanged, 0) == 1)
                 {
-                    onlyAddOnChanged = false;
+                    onlyDialMoved = false;
                 }
             }
 

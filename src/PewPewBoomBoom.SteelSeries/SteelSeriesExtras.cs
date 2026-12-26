@@ -1,18 +1,19 @@
+using System.Diagnostics;
 using PewPewBoomBoom.Core;
 
 namespace PewPewBoomBoom.SteelSeries;
 
 /// <summary>
 /// Reports headset power, battery and the balance dial. The dongle stays connected when the headset is off, so Windows
-/// can't tell, and the headset doesn't announce changes, so it is asked again and again, at the rate
-/// <see cref="DialPace"/> sets.
+/// can't tell. The headset announces its changes. It is also asked for its whole status, at first and then as often as
+/// <see cref="StatusPace"/> says.
 /// </summary>
-public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, DialPace? pace = null) : IDeviceExtras
+public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, Func<StatusPace>? createPace = null) : IDeviceExtras
 {
     private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(2);
+    private const int MissedRepliesBeforeReopening = 5;
 
-    private readonly DialPace _pace = pace ?? new DialPace();
     private readonly CancellationTokenSource _stop = new();
     private volatile IReadOnlyList<DeviceExtraState> _states = [];
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -50,7 +51,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, DialPace? pace 
                 }
                 else
                 {
-                    await PollAsync(port, stop).ConfigureAwait(false);
+                    await FollowAsync(port, stop).ConfigureAwait(false);
                 }
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -71,40 +72,85 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, DialPace? pace 
         }
     }
 
-    private async Task PollAsync(IHeadsetPort port, CancellationToken stop)
+    private async Task FollowAsync(IHeadsetPort port, CancellationToken stop)
     {
-        var request = Nova5Protocol.StatusRequest();
-        var buffer = new byte[Nova5Protocol.ReportLength];
+        // What one connection announced says nothing about the next.
+        var pace = createPace?.Invoke() ?? new StatusPace();
+        HeadsetStatus? status = null;
         var missed = 0;
         while (true)
         {
-            var wait = _pace.Resting;
-            try
+            await AskAsync(port, stop).ConfigureAwait(false);
+            var answered = false;
+            var since = Stopwatch.StartNew();
+            var wait = ReplyTimeout;
+            while (await NextAsync(port, wait - since.Elapsed, stop).ConfigureAwait(false) is { } report)
             {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
-                timeout.CancelAfter(ReplyTimeout);
-                await port.WriteAsync(request, timeout.Token).ConfigureAwait(false);
-
                 // Other programs' replies arrive here too. Any status reply is good.
-                HeadsetStatus? status;
-                do
+                if (Nova5Protocol.Parse(report) is { } reply)
                 {
-                    var length = await port.ReadAsync(buffer, timeout.Token).ConfigureAwait(false);
-                    status = Nova5Protocol.Parse(buffer.AsSpan(0, length));
+                    pace.Answered(isNews: status is not null && reply != status);
+                    status = reply;
+                    answered = true;
+                    missed = 0;
                 }
-                while (status is null);
+                else if (status is not null && Nova5Protocol.Apply(status, report) is { } announced)
+                {
+                    pace.Announced();
+                    status = announced;
+                }
+                else
+                {
+                    continue;
+                }
 
-                missed = 0;
                 Publish(new DeviceExtraState(port.ContainerId, status.IsPoweredOn, status.Dial, status.BatteryPercent));
-                wait = _pace.Next(status.Dial);
+                if (answered)
+                {
+                    since.Restart();
+                    wait = pace.Wait;
+                }
             }
-            catch (OperationCanceledException) when (!stop.IsCancellationRequested && ++missed < 5)
+
+            if (!answered)
             {
                 // One lost reply says nothing about the headset, so the last known state stands.
                 _ready.TrySetResult();
-            }
+                if (++missed == MissedRepliesBeforeReopening)
+                {
+                    return;
+                }
 
-            await Task.Delay(wait, stop).ConfigureAwait(false);
+                await Task.Delay(pace.Asking, stop).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <exception cref="OperationCanceledException">The dongle doesn't take the request, so it needs to be opened again.</exception>
+    private static async Task AskAsync(IHeadsetPort port, CancellationToken stop)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        timeout.CancelAfter(ReplyTimeout);
+        await port.WriteAsync(Nova5Protocol.StatusRequest(), timeout.Token).ConfigureAwait(false);
+    }
+
+    /// <returns>Null when nothing arrives in time.</returns>
+    private static async Task<byte[]?> NextAsync(IHeadsetPort port, TimeSpan wait, CancellationToken stop)
+    {
+        if (wait <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        timeout.CancelAfter(wait);
+        try
+        {
+            return await port.ReadAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+        {
+            return null;
         }
     }
 

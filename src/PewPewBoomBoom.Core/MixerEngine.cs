@@ -12,6 +12,7 @@ public sealed class MixerEngine
     private readonly CorrectionLimiter _limiter;
     private readonly MicMuteFollower _micMute = new();
     private readonly StuckAppDetector _stuckApps;
+    private readonly DialGlide _glide;
     private Pass? _last;
 
     public MixerEngine(IAudioSystem audio, MixerSettings settings, IEnumerable<IDeviceExtras>? extras = null, TimeProvider? time = null)
@@ -22,12 +23,16 @@ public sealed class MixerEngine
         _companions = _extras.SelectMany(e => e.CompanionProcesses).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _limiter = new CorrectionLimiter(time ?? TimeProvider.System);
         _stuckApps = new StuckAppDetector(time ?? TimeProvider.System);
+        _glide = new DialGlide(time ?? TimeProvider.System);
     }
 
     public MixerSettings Settings { get; private set; }
 
     /// <summary>True when the last <see cref="Reconcile"/> moved sound, so new streams may be about to open.</summary>
     public bool MovedSound { get; private set; }
+
+    /// <summary>True while volumes are on their way to the dial's last reading, so <see cref="FollowDial"/> should run again soon.</summary>
+    public bool IsGliding => _glide.IsMoving;
 
     /// <summary>Applies a user's change. It takes effect at the next <see cref="Reconcile"/>.</summary>
     public void Edit(Func<MixerSettings, MixerSettings> change)
@@ -54,7 +59,7 @@ public sealed class MixerEngine
         var sorted = AppSorter.Sort(Settings, apps);
 
         MovedSound = false;
-        var corrections = CorrectionPlanner.Plan(snapshot, managed, sorted, targets, DeviceAvailability.ActiveDial(extras));
+        var corrections = CorrectionPlanner.Plan(snapshot, managed, sorted, targets, _glide.Follow(DeviceAvailability.ActiveDial(extras)));
         foreach (var correction in corrections)
         {
             Apply(correction);
@@ -68,8 +73,8 @@ public sealed class MixerEngine
     }
 
     /// <summary>
-    /// Applies a moved dial to the sessions found by the last <see cref="Reconcile"/>. Reading all of Windows audio
-    /// takes too long to repeat for every step of a turning dial.
+    /// Applies the next step of a moved dial to the sessions found by the last <see cref="Reconcile"/>. Reading all of
+    /// Windows audio takes too long to repeat for every step of a turning dial.
     /// </summary>
     /// <returns>Null when more than the dial changed, so a <see cref="Reconcile"/> is needed.</returns>
     public MixerView? FollowDial()
@@ -83,7 +88,7 @@ public sealed class MixerEngine
         }
 
         MovedSound = false;
-        List<SetSessionLevel> levels = [.. CorrectionPlanner.SessionLevels(last.Sessions, last.Sorted, last.Targets, DeviceAvailability.ActiveDial(extras))];
+        List<SetSessionLevel> levels = [.. CorrectionPlanner.SessionLevels(last.Sessions, last.Sorted, last.Targets, _glide.Follow(DeviceAvailability.ActiveDial(extras)))];
         foreach (var level in levels)
         {
             Apply(level);

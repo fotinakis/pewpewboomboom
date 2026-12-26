@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Threading.Channels;
 using Microsoft.Win32.SafeHandles;
 
 namespace PewPewBoomBoom.SteelSeries;
@@ -8,8 +9,12 @@ namespace PewPewBoomBoom.SteelSeries;
 public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
 {
     private const int VendorId = 0x1038;
-    private const int StatusUsagePage = 0xFFC0;
-    private const string StatusInterface = "mi_03";
+
+    /// <summary>Takes requests and gives replies.</summary>
+    private static readonly HidInterface Status = new("mi_03", 0xFFC0, 0xC0000000);
+
+    /// <summary>Tells about changes without being asked. It is opened for reading only.</summary>
+    private static readonly HidInterface Announcements = new("mi_05", 0xFF00, 0x80000000);
 
     /// <summary>Add a model only after checking that it uses <see cref="Nova5Protocol"/>.</summary>
     private static readonly int[] ProductIds =
@@ -19,19 +24,36 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
 
     public IHeadsetPort? Open()
     {
-        foreach (var (path, instanceId) in Interfaces())
+        var interfaces = Interfaces();
+        if (Open(interfaces, Status) is not { } status)
         {
-            if (!path.Contains(StatusInterface, StringComparison.OrdinalIgnoreCase)
+            return null;
+        }
+
+        if (ContainerOf(status.Instance) is { } container && Open(interfaces, Announcements) is { } announcements)
+        {
+            return new HidPort(status.Handle, announcements.Handle, container);
+        }
+
+        status.Handle.Dispose();
+        return null;
+    }
+
+    private static (SafeFileHandle Handle, uint Instance)? Open(List<(string Path, uint Instance)> interfaces, HidInterface wanted)
+    {
+        foreach (var (path, instance) in interfaces)
+        {
+            if (!path.Contains(wanted.Name, StringComparison.OrdinalIgnoreCase)
                 || !path.Contains($"vid_{VendorId:x4}", StringComparison.OrdinalIgnoreCase)
                 || !ProductIds.Any(id => path.Contains($"pid_{id:x4}", StringComparison.OrdinalIgnoreCase)))
             {
                 continue;
             }
 
-            var handle = CreateFile(path, 0xC0000000, 3, 0, 3, 0x40000000, 0);
-            if (!handle.IsInvalid && IsStatusCollection(handle) && ContainerOf(instanceId) is { } container)
+            var handle = CreateFile(path, wanted.Access, 3, 0, 3, 0x40000000, 0);
+            if (!handle.IsInvalid && Matches(handle, wanted.UsagePage))
             {
-                return new HidPort(handle, container);
+                return (handle, instance);
             }
 
             handle.Dispose();
@@ -40,7 +62,7 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
         return null;
     }
 
-    private static bool IsStatusCollection(SafeFileHandle handle)
+    private static bool Matches(SafeFileHandle handle, ushort usagePage)
     {
         if (!HidD_GetPreparsedData(handle, out var data))
         {
@@ -50,7 +72,8 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
         try
         {
             return HidP_GetCaps(data, out var caps) >= 0
-                && caps is { UsagePage: StatusUsagePage, OutputReportLength: Nova5Protocol.ReportLength, InputReportLength: Nova5Protocol.ReportLength };
+                && caps.UsagePage == usagePage
+                && caps is { OutputReportLength: Nova5Protocol.ReportLength, InputReportLength: Nova5Protocol.ReportLength };
         }
         finally
         {
@@ -108,18 +131,55 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
         return result;
     }
 
-    private sealed class HidPort(SafeFileHandle handle, Guid containerId) : IHeadsetPort
+    private sealed record HidInterface(string Name, ushort UsagePage, uint Access);
+
+    private sealed class HidPort : IHeadsetPort
     {
-        // No buffering: one read or write is exactly one report.
-        private readonly FileStream _stream = new(handle, FileAccess.ReadWrite, bufferSize: 0, isAsync: true);
+        private readonly Channel<byte[]> _reports = Channel.CreateUnbounded<byte[]>();
+        private readonly CancellationTokenSource _stop = new();
+        private readonly FileStream _status;
+        private readonly FileStream _announcements;
 
-        public Guid ContainerId { get; } = containerId;
+        public HidPort(SafeFileHandle status, SafeFileHandle announcements, Guid containerId)
+        {
+            // No buffering: one read or write is exactly one report.
+            _status = new FileStream(status, FileAccess.ReadWrite, bufferSize: 0, isAsync: true);
+            _announcements = new FileStream(announcements, FileAccess.Read, bufferSize: 0, isAsync: true);
+            ContainerId = containerId;
+            _ = CollectAsync(_status);
+            _ = CollectAsync(_announcements);
+        }
 
-        public Task WriteAsync(ReadOnlyMemory<byte> report, CancellationToken cancellation) => _stream.WriteAsync(report, cancellation).AsTask();
+        public Guid ContainerId { get; }
 
-        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellation) => _stream.ReadAsync(buffer, cancellation);
+        public Task WriteAsync(ReadOnlyMemory<byte> report, CancellationToken cancellation) => _status.WriteAsync(report, cancellation).AsTask();
 
-        public void Dispose() => _stream.Dispose();
+        public ValueTask<byte[]> ReadAsync(CancellationToken cancellation) => _reports.Reader.ReadAsync(cancellation);
+
+        public void Dispose()
+        {
+            _stop.Cancel();
+            _status.Dispose();
+            _announcements.Dispose();
+        }
+
+        private async Task CollectAsync(FileStream stream)
+        {
+            try
+            {
+                while (true)
+                {
+                    var buffer = new byte[Nova5Protocol.ReportLength];
+                    var length = await stream.ReadAsync(buffer, _stop.Token).ConfigureAwait(false);
+                    _reports.Writer.TryWrite(buffer[..length]);
+                }
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // Unplugged or closed. The reader gets the error after the last report.
+                _reports.Writer.TryComplete(exception);
+            }
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]

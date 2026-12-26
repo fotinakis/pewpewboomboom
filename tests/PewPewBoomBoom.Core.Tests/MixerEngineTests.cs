@@ -29,6 +29,13 @@ public class MixerEngineTests
 
     private void Power(bool on, double game = 1, double chat = 1) => _extras.Set(new DeviceExtraState(Headset, on, new BalanceDial(game, chat)));
 
+    private MixerView? FinishGlide()
+    {
+        _engine.FollowDial();
+        _time.Advance(0.1);
+        return _engine.FollowDial();
+    }
+
     private void AssertAllOn(string device) => Assert.All(_audio.Sessions, s => Assert.Equal(device, s.DeviceId));
 
     [Fact]
@@ -104,7 +111,8 @@ public class MixerEngineTests
     {
         _engine.Edit(s => SettingsEditor.SetVolume(SettingsEditor.SetVolume(s, ChannelId.Master, 1), ChannelId.Game, 0.5));
         Power(true, game: 0.5);
-        var view = _engine.Reconcile();
+        _engine.Reconcile();
+        var view = FinishGlide()!;
         Assert.Equal(0.25f, _audio.App("game.exe").Volume, 3);
         Assert.Equal(1f, _audio.App("discord.exe").Volume, 3);
         Assert.Equal(new BalanceView(true, 0.75), view.Balance);
@@ -117,7 +125,7 @@ public class MixerEngineTests
         foreach (var game in new[] { 0.5, 0.2, 1 })
         {
             Power(true, game);
-            var view = _engine.FollowDial();
+            var view = FinishGlide();
             Assert.Equal(_engine.Settings[ChannelId.Master].Volume * _engine.Settings[ChannelId.Game].Volume * game, _audio.App("game.exe").Volume, 3);
             Assert.Equal(new BalanceView(true, 0.5 + ((1 - game) / 2)), view!.Balance);
         }
@@ -125,6 +133,26 @@ public class MixerEngineTests
         _audio.Log.Clear();
         _engine.FollowDial();
         Assert.Empty(_audio.Log);
+    }
+
+    [Fact]
+    public void Volumes_glide_to_the_dial_all_the_way_to_silence()
+    {
+        _engine.Edit(s => SettingsEditor.SetVolume(SettingsEditor.SetVolume(s, ChannelId.Master, 1), ChannelId.Game, 1));
+        _engine.Reconcile();
+        Power(true, game: 0);
+        Assert.Equal(1, _engine.FollowDial()!.Balance!.Position);
+        Assert.True(_engine.IsGliding);
+        _time.Advance(0.05);
+        _engine.Reconcile();
+        Assert.Equal(0.5f, _audio.App("game.exe").Volume, 3);
+        _time.Advance(0.0499);
+        _engine.FollowDial();
+        Assert.InRange(_audio.App("game.exe").Volume, 0.0001f, 0.005f);
+        _time.Advance(0.01);
+        _engine.FollowDial();
+        Assert.Equal(0, _audio.App("game.exe").Volume);
+        Assert.False(_engine.IsGliding);
     }
 
     [Fact]
@@ -185,7 +213,7 @@ public class MixerEngineTests
         Assert.DoesNotContain("shooter.exe", _engine.Settings.Pins.Keys);
 
         Power(true, game: 0.5);
-        Assert.NotNull(_engine.FollowDial());
+        Assert.NotNull(FinishGlide());
         Assert.Equal(0.25f, _audio.App("shooter.exe").Volume, 3);
 
         _engine.Edit(s => SettingsEditor.PinApp(s, "shooter.exe", "Shooter", ChannelId.Master));

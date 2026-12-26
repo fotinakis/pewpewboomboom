@@ -72,6 +72,23 @@ public sealed class MixerHostTests : IDisposable
     }
 
     [Fact]
+    public void One_dial_reading_glides_to_its_end_without_more_wakes()
+    {
+        var headset = Guid.NewGuid();
+        _audio.AddApp(1, "discord.exe");
+        _extras.Set(new DeviceExtraState(headset, true, new BalanceDial(1, 1)));
+        _host.Start();
+        Next();
+        _host.Post(_ => _audio.Log.Clear());
+        _extras.Set(new DeviceExtraState(headset, true, new BalanceDial(1, 0)));
+        Assert.Equal(0, Next().Balance!.Position);
+        Thread.Sleep(500);
+        _host.Dispose();
+        Assert.Equal(0, _audio.App("discord.exe").Volume);
+        Assert.InRange(_audio.Log.Count(l => l.StartsWith("session", StringComparison.Ordinal)), 3, 15);
+    }
+
+    [Fact]
     public void A_dial_that_keeps_turning_does_not_hold_up_the_slow_check()
     {
         var headset = Guid.NewGuid();

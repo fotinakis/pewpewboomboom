@@ -24,7 +24,8 @@ public static class CorrectionPlanner
         {
             var channel = settings.ChannelFor(session.AppKey);
             var level = LevelCalculator.ForApps(settings, channel, targets[channel] is not null, dial);
-            if (!level.Matches(session.Volume, session.IsMuted))
+            // A glide's last small step to silence counts, because a very quiet app can still be heard.
+            if (!level.Matches(session.Volume, session.IsMuted) || (level.Volume == 0 && session.Volume > 0))
             {
                 yield return new SetSessionLevel(session.InstanceId, level);
             }

@@ -7,7 +7,8 @@ public interface IHeadsetPort : IDisposable
 
     Task WriteAsync(ReadOnlyMemory<byte> report, CancellationToken cancellation);
 
-    ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellation);
+    /// <returns>The next report, whether a reply or an announcement. Canceling loses none.</returns>
+    ValueTask<byte[]> ReadAsync(CancellationToken cancellation);
 }
 
 public interface IHeadsetPortFinder

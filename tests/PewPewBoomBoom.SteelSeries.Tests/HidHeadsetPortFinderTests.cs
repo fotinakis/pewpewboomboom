@@ -17,11 +17,10 @@ public class HidHeadsetPortFinderTests
         Assert.NotEqual(Guid.Empty, port.ContainerId);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         await port.WriteAsync(Nova5Protocol.StatusRequest(), timeout.Token);
-        var buffer = new byte[Nova5Protocol.ReportLength];
         HeadsetStatus? status;
         do
         {
-            status = Nova5Protocol.Parse(buffer.AsSpan(0, await port.ReadAsync(buffer, timeout.Token)));
+            status = Nova5Protocol.Parse(await port.ReadAsync(timeout.Token));
         }
         while (status is null);
 
