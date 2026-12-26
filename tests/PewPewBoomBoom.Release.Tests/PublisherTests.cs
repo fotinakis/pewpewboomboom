@@ -28,7 +28,10 @@ public sealed class PublisherTests : IDisposable
     public void Push_tests_first()
     {
         Assert.Equal("abc123", _publisher.Push());
-        Assert.Equal(["git fetch origin main", "dotnet test --nologo", "git push origin main"], _commands.Ran);
+        Assert.Equal(["git", "cargo", "dotnet", "git"], _commands.Ran.Select(c => c.Split(' ')[0]));
+        Assert.StartsWith("cargo test", _commands.Ran[1], StringComparison.Ordinal);
+        Assert.Equal("dotnet test --nologo", _commands.Ran[2]);
+        Assert.Equal("git push origin main", _commands.Ran[3]);
     }
 
     [Theory]
@@ -42,10 +45,12 @@ public sealed class PublisherTests : IDisposable
         Assert.DoesNotContain("git push origin main", _commands.Ran);
     }
 
-    [Fact]
-    public async Task Failing_tests_stop_a_release()
+    [Theory]
+    [InlineData("cargo test")]
+    [InlineData("dotnet test")]
+    public async Task Failing_tests_stop_a_release(string tests)
     {
-        _commands.Fails = "dotnet test";
+        _commands.Fails = tests;
         await Assert.ThrowsAsync<ReleaseException>(() => _publisher.ReleaseAsync("1.1.0", "", false));
         Assert.DoesNotContain(_commands.Ran, c => c.StartsWith("git push", StringComparison.Ordinal) || c.StartsWith("gh", StringComparison.Ordinal));
     }
@@ -111,6 +116,14 @@ public sealed class PublisherTests : IDisposable
     }
 
     [Fact]
+    public async Task The_equalizer_plug_in_is_built_before_the_app()
+    {
+        await _publisher.ReleaseAsync("1.1.0", "", false);
+        var plugin = _commands.Ran.FindIndex(c => c.StartsWith("cargo build", StringComparison.Ordinal) && c.EndsWith("--release", StringComparison.Ordinal));
+        Assert.InRange(plugin, 0, _commands.Ran.FindIndex(c => c.StartsWith("dotnet publish", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task A_release_is_a_single_program()
     {
         _commands.PublishesMore = true;
@@ -138,7 +151,7 @@ public sealed class PublisherTests : IDisposable
     {
         _commands.Answers["gh repo"] = "PRIVATE";
         await _publisher.ReleaseAsync("1.1.0", "", true);
-        Assert.All(_commands.Ran, c => Assert.StartsWith("dotnet", c, StringComparison.Ordinal));
+        Assert.Equal(["cargo", "dotnet"], _commands.Ran.Select(c => c.Split(' ')[0]));
         Assert.True(File.Exists(Path.Combine(_settings.OutputPath, "packages", "release.json")));
     }
 

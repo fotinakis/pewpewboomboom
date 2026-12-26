@@ -9,6 +9,7 @@ Sane fallbacks when you disconnect your headphones. Meant for gamers who just wa
 * **Channels:** Master, Game, Chat, Mic and Aux each have their own volume, mute and devices.
 * **Automatic switching:** each channel uses the first available device in its list. Drag devices to reorder them.
 * **Apps:** games play in Game, voice apps in Chat and everything else in Master. Drag an app to another channel to keep it there.
+* **Equalizer:** Master, Game, Chat and Aux each have ten bands and a few presets. It asks for an administrator once, when you install it.
 * **Headsets:** the battery of Bluetooth headsets is shown at the top. For some other wireless headsets, the mixer also shows the battery, notices when they're switched off and follows their game and chat dial.
 * **Tray:** closing the window keeps the mixer running.
 

@@ -22,6 +22,9 @@ public sealed class Publisher(ReleaseSettings settings, ICommandRunner commands,
 {
     private const string Remote = "origin";
     private const string Branch = "main";
+    private const string EqTarget = "x86_64-pc-windows-gnu";
+
+    private static readonly string EqProject = Path.Combine("src", "PewPewBoomBoom.EqPlugin", "Cargo.toml");
 
     /// <summary>Tests what is committed and pushes it.</summary>
     /// <returns>The commit that was pushed.</returns>
@@ -35,6 +38,7 @@ public sealed class Publisher(ReleaseSettings settings, ICommandRunner commands,
         }
 
         say("Running the tests");
+        commands.Run("cargo", "test", "--manifest-path", EqProject, "--target", EqTarget, "--locked");
         commands.Run("dotnet", "test", "--nologo");
         RequireCleanBranch();
         commands.Run("git", "push", Remote, Branch);
@@ -137,6 +141,7 @@ public sealed class Publisher(ReleaseSettings settings, ICommandRunner commands,
         var app = Path.Combine(settings.OutputPath, "app");
         var packages = Path.Combine(settings.OutputPath, "packages");
         say($"Building {version}");
+        commands.Run("cargo", "build", "--manifest-path", EqProject, "--target", EqTarget, "--locked", "--release");
         commands.Run(
             "dotnet", "publish", "src/PewPewBoomBoom.App", "--nologo", "-c", "Release", "-p:PublishProfile=Standalone", "-p:IsRelease=true",
             // Said here, because the build would otherwise take them from environment variables with these names.

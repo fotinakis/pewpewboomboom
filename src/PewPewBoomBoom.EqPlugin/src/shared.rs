@@ -53,6 +53,8 @@ mod tests {
     #[test]
     fn both_sides_see_the_same_memory() {
         let path = std::env::temp_dir().join(format!("ppbb-link-{}", std::process::id()));
+        // An earlier run with the same process id may have left one: shared memory keeps its file until the process ends.
+        let _ = std::fs::remove_file(&path);
         assert!(open(&path).is_none(), "no file");
         std::fs::write(&path, [0; 100]).unwrap();
         assert!(open(&path).is_none(), "too small");

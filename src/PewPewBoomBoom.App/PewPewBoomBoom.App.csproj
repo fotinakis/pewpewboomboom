@@ -50,6 +50,8 @@
       <_LicensedPack Include="@(ResolvedRuntimePack)" Condition="'%(FrameworkName)' == 'Microsoft.NETCore.App' Or '%(FrameworkName)' == 'Microsoft.WindowsDesktop.App'" />
       <_PackLicense Include="%(_LicensedPack.PackageDirectory)\LICENSE*;%(_LicensedPack.PackageDirectory)\THIRD-PARTY-NOTICES*" PackName="%(_LicensedPack.FrameworkName)" />
       <EmbeddedResource Include="@(_PackLicense)" LogicalName="licenses/%(_PackLicense.PackName).%(_PackLicense.Filename).txt" WithCulture="false" Type="Non-Resx" />
+      <_EqPluginLicense Include="..\PewPewBoomBoom.EqPlugin\licenses\*.txt" />
+      <EmbeddedResource Include="@(_EqPluginLicense)" LogicalName="licenses/%(_EqPluginLicense.Filename).txt" WithCulture="false" Type="Non-Resx" />
       <EmbeddedResource Include="..\..\LICENSE" LogicalName="licenses/PewPewBoomBoom.txt" WithCulture="false" Type="Non-Resx" />
     </ItemGroup>
     <Error Text="The .NET license files were not found." Condition="'@(_PackLicense)' == ''" />
