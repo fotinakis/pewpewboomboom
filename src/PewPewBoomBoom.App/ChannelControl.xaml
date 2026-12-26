@@ -123,29 +123,35 @@
 
       <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="2,0,0,10" />
 
-      <DockPanel x:Name="DeviceArea" Grid.Row="1" VerticalAlignment="Top">
-        <ToggleButton x:Name="Expander" DockPanel.Dock="Bottom" HorizontalAlignment="Left" Style="{StaticResource FlatButton}" Padding="8,3" Foreground="{StaticResource QuietBrush}"
-                        IsChecked="{Binding IsExpanded}" Visibility="{Binding CanExpand, Converter={StaticResource VisibleWhen}}">
-            <StackPanel Orientation="Horizontal">
-              <Path x:Name="Chevron" Margin="0,1,7,0" VerticalAlignment="Center" StrokeThickness="2" Stroke="{StaticResource QuietBrush}">
-                <Path.Style>
-                  <Style TargetType="Path">
-                    <Setter Property="Data" Value="M1,1 L6,6 L11,1" />
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                        <Setter Property="Data" Value="M1,6 L6,1 L11,6" />
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </Path.Style>
-              </Path>
-              <TextBlock Text="{Binding ExpandText}" />
-            </StackPanel>
-          </ToggleButton>
+      <local:DevicePanes x:Name="DeviceArea" Grid.Row="1" VerticalAlignment="Top">
         <ScrollViewer x:Name="DeviceScroller" VerticalScrollBarVisibility="Auto" Focusable="False">
           <ItemsControl x:Name="DeviceList" ItemsSource="{Binding Devices}" ItemTemplate="{StaticResource DeviceTemplate}" Focusable="False" />
         </ScrollViewer>
-      </DockPanel>
+        <Border BorderBrush="{StaticResource RaisedBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0"
+                Visibility="{Binding HasItems, ElementName=HiddenDeviceList, Converter={StaticResource VisibleWhen}}">
+          <ScrollViewer x:Name="HiddenDeviceScroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl x:Name="HiddenDeviceList" ItemsSource="{Binding HiddenDevices}" ItemTemplate="{StaticResource DeviceTemplate}" Focusable="False" />
+          </ScrollViewer>
+        </Border>
+        <ToggleButton x:Name="Expander" HorizontalAlignment="Left" Style="{StaticResource FlatButton}" Padding="8,3" Foreground="{StaticResource QuietBrush}"
+                      IsChecked="{Binding IsExpanded}" Visibility="{Binding CanExpand, Converter={StaticResource VisibleWhen}}">
+          <StackPanel Orientation="Horizontal">
+            <Path x:Name="Chevron" Margin="0,1,7,0" VerticalAlignment="Center" StrokeThickness="2" Stroke="{StaticResource QuietBrush}">
+              <Path.Style>
+                <Style TargetType="Path">
+                  <Setter Property="Data" Value="M1,1 L6,6 L11,1" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                      <Setter Property="Data" Value="M1,6 L6,1 L11,6" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Path.Style>
+            </Path>
+            <TextBlock Text="{Binding ExpandText}" />
+          </StackPanel>
+        </ToggleButton>
+      </local:DevicePanes>
 
       <Slider Grid.Row="2" Style="{StaticResource Fader}" Margin="0,8" HorizontalAlignment="Center"
               AutomationProperties.Name="{Binding VolumeName}" Value="{Binding Volume}" PreviewMouseWheel="OnFaderWheel" />

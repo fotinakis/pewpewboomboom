@@ -25,7 +25,11 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
 
     public bool AcceptsApps => Id != ChannelId.Mic;
 
+    /// <summary>The devices that aren't hidden, in their real order.</summary>
     public ObservableCollection<DeviceRow> Devices { get; } = [];
+
+    /// <summary>The hidden devices while the channel is expanded, or else none.</summary>
+    public ObservableCollection<DeviceRow> HiddenDevices { get; } = [];
 
     public ObservableCollection<AppRow> Apps { get; } = [];
 
@@ -153,7 +157,7 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     public void MoveDevice(DeviceRow row, int step)
     {
         var target = Devices.IndexOf(row) + step;
-        if (Devices.Contains(row) && target >= 0 && target < Devices.Count && !Devices[target].IsHidden)
+        if (Devices.Contains(row) && target >= 0 && target < Devices.Count)
         {
             MoveDevice(row.Id, Devices[target].Id, below: step > 0);
         }
@@ -167,10 +171,13 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     {
         if (Shown is { } view)
         {
-            var rows = view.Devices.Where(d => !d.IsHidden).Concat(IsExpanded ? view.Devices.Where(d => d.IsHidden) : []).ToList();
-            CollectionSync.Update(Devices, rows, r => r.Id, d => d.Id, d => new DeviceRow(Id, d, edit), (r, d) => r.Update(d));
+            Sync(Devices, view.Devices.Where(d => !d.IsHidden));
+            Sync(HiddenDevices, view.Devices.Where(d => d.IsHidden && IsExpanded));
         }
     }
+
+    private void Sync(ObservableCollection<DeviceRow> rows, IEnumerable<DeviceView> devices) =>
+        CollectionSync.Update(rows, [.. devices], r => r.Id, d => d.Id, d => new DeviceRow(Id, d, edit), (r, d) => r.Update(d));
 
     private void UpdateApps()
     {

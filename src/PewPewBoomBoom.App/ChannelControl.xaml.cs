@@ -18,7 +18,7 @@ public partial class ChannelControl : UserControl
 
     private static T Row<T>(object sender) => (T)((FrameworkElement)sender).DataContext;
 
-    /// <summary>Lets the device list grow until the slider is at its smallest. A longer list scrolls.</summary>
+    /// <summary>Lets the device lists grow until the slider is at its smallest. Longer lists scroll.</summary>
     private void OnColumnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var rows = Rows.RowDefinitions;

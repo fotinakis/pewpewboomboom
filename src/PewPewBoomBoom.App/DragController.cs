@@ -104,7 +104,7 @@ public sealed class DragController
         if (inside)
         {
             var list = source.DeviceList;
-            var heights = list.Items.Cast<DeviceRow>().Where(r => r != drag.Slot && !r.IsHidden).Select(r => Row(list, r)?.ActualHeight ?? 0);
+            var heights = list.Items.Cast<DeviceRow>().Where(r => r != drag.Slot).Select(r => Row(list, r)?.ActualHeight ?? 0);
             index = DragMath.Slot(Surface.TranslatePoint(copy.Position, list).Y, heights);
         }
 

@@ -220,25 +220,35 @@ public class MainWindowTests
     [InlineData(900, 740)]
     [InlineData(1160, 900)]
     [InlineData(1700, 1200)]
-    public void Show_less_stays_in_place_while_a_long_list_scrolls(double width, double height) => WithWindow(
+    public void Devices_and_Show_less_stay_in_place_while_the_hidden_ones_scroll(double width, double height) => WithWindow(
         (window, rig) =>
         {
             Resize(window, width, height);
             var game = Find<ChannelControl>(window).First(c => c.DataContext == rig.Main.Game);
             var expander = Find<ToggleButton>(game).First(b => b.Name == "Expander");
-            var scroller = Find<ScrollViewer>(game).First();
+            var scroller = game.HiddenDeviceScroller;
             var sliderBefore = Top(Named<Slider>(window, "Game volume"), window);
 
             expander.IsChecked = true;
             Sta.Settle();
             Assert.True(scroller.ScrollableHeight > 0);
             var position = Top(expander, window);
+            var rows = Find<Grid>(game.DeviceList).Where(g => g.Name == "Device").ToList();
+            var places = rows.Select(r => Top(r, window)).ToList();
+            Assert.Equal(4, rows.Count);
+            if (height >= 900)
+            {
+                Assert.Equal(0, game.DeviceScroller.ScrollableHeight);
+            }
+
             AssertTidy(window);
 
             scroller.ScrollToBottom();
             Sta.Settle();
             Save(window, $"many-devices-{width}");
+            Assert.Equal(scroller.ScrollableHeight, scroller.VerticalOffset);
             Assert.Equal(position, Top(expander, window));
+            Assert.Equal(places, rows.Select(r => Top(r, window)));
             Assert.True(expander.IsVisible);
 
             expander.IsChecked = false;
@@ -311,7 +321,7 @@ public class MainWindowTests
         Assert.All(channels.SelectMany(Find<Grid>).Where(g => g.Name == "Device"), row => Assert.Equal(46, row.ActualHeight, 1.0));
         Assert.All(channels, channel =>
         {
-            var scroller = Find<ScrollViewer>(channel).First();
+            var scroller = channel.HiddenDeviceScroller.IsVisible ? channel.HiddenDeviceScroller : channel.DeviceScroller;
             var expander = Find<ToggleButton>(channel).First(b => b.Name == "Expander");
             if (expander.IsVisible)
             {

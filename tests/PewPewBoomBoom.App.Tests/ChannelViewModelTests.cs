@@ -91,15 +91,40 @@ public class ChannelViewModelTests
     }
 
     [Fact]
-    public void Hidden_devices_are_listed_last_and_only_when_expanded()
+    public void Hidden_devices_have_their_own_list_only_when_expanded()
     {
         Assert.Equal("abc", Shown);
+        Assert.Empty(_game.HiddenDevices);
         Assert.True(_game.CanExpand);
         Assert.Equal("Show all", _game.ExpandText);
 
         _game.IsExpanded = true;
-        Assert.Equal("abch", Shown);
+        Assert.Equal("abc", Shown);
+        Assert.Equal("h", Assert.Single(_game.HiddenDevices).Id);
         Assert.Equal("Show less", _game.ExpandText);
+
+        _game.IsExpanded = false;
+        Assert.Empty(_game.HiddenDevices);
+    }
+
+    [Fact]
+    public void Showing_a_hidden_device_moves_it_to_the_main_list()
+    {
+        _game.IsExpanded = true;
+        _game.Update(Channel(ChannelId.Game, [Device("a"), Device("h"), Device("b"), Device("c", hidden: true)]));
+
+        Assert.Equal("ahb", Shown);
+        Assert.Equal("c", Assert.Single(_game.HiddenDevices).Id);
+    }
+
+    [Fact]
+    public void Hidden_devices_do_not_step()
+    {
+        _game.IsExpanded = true;
+        _game.MoveDevice(_game.HiddenDevices[0], 1);
+        _game.MoveDevice(_game.Devices[2], 1);
+
+        Assert.Equal(0, _edits);
     }
 
     [Theory]
