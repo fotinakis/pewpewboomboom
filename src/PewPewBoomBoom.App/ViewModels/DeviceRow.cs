@@ -58,9 +58,9 @@ public sealed class DeviceRow : ObservableObject
         set => Set(ref _isHeld, value);
     }
 
-    public string HideText => IsHidden ? "Show device for this channel" : "Hide device for this channel";
+    public string HideText => IsHidden ? "Enable device for this channel" : "Disable device for this channel";
 
-    public string HideEverywhereText => IsHidden ? "Show device for all channels" : "Hide device for all channels";
+    public string HideEverywhereText => IsHidden ? "Enable device for all channels" : "Disable device for all channels";
 
     public Command ToggleHidden { get; }
 

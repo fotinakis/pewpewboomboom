@@ -12,8 +12,9 @@ public static class SettingsEditor
     public static MixerSettings SetDeviceEnabled(MixerSettings settings, ChannelId channel, string deviceId, bool enabled) =>
         ChangeDevice(settings, channel, deviceId, d => d with { Enabled = enabled });
 
+    /// <summary>Showing a device also switches it on. Hiding it leaves its switch as it is.</summary>
     public static MixerSettings SetDeviceHidden(MixerSettings settings, ChannelId channel, string deviceId, bool hidden) =>
-        ChangeDevice(settings, channel, deviceId, d => d with { Hidden = hidden });
+        ChangeDevice(settings, channel, deviceId, d => d with { Hidden = hidden, Enabled = d.Enabled || !hidden });
 
     public static MixerSettings SetDeviceHiddenEverywhere(MixerSettings settings, string deviceId, bool hidden) =>
         Channels.All.Aggregate(settings, (s, channel) => SetDeviceHidden(s, channel, deviceId, hidden));

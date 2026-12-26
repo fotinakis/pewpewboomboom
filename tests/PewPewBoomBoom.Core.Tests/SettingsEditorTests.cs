@@ -37,6 +37,22 @@ public class SettingsEditorTests
         Assert.False(SettingsEditor.SetDeviceHiddenEverywhere(all, "a", false)[ChannelId.Game].Devices[0].Hidden);
     }
 
+    [Fact]
+    public void Showing_a_device_switches_it_on()
+    {
+        var off = Channels.All.Aggregate(Start, (s, id) => SettingsEditor.SetDeviceEnabled(s, id, "a", false));
+        var hidden = SettingsEditor.SetDeviceHiddenEverywhere(off, "a", true);
+        Assert.False(hidden[ChannelId.Game].Devices[0].Enabled);
+
+        var one = SettingsEditor.SetDeviceHidden(hidden, ChannelId.Game, "a", false);
+        Assert.True(one[ChannelId.Game].Devices[0].Enabled);
+        Assert.False(one[ChannelId.Chat].Devices[0].Enabled);
+
+        var all = SettingsEditor.SetDeviceHiddenEverywhere(hidden, "a", false);
+        Assert.True(all[ChannelId.Game].Devices[0].Enabled);
+        Assert.True(all[ChannelId.Chat].Devices[0].Enabled);
+    }
+
     [Theory]
     [InlineData("c", "a", "c,a,b")]
     [InlineData("a", "c", "b,a,c")]

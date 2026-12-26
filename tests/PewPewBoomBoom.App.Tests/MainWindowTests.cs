@@ -408,7 +408,7 @@ public class MainWindowTests
         Sta.Settle();
         var menu = button.ContextMenu!;
         Assert.True(menu.IsOpen);
-        Assert.Equal(["Hide device for this channel", "Hide device for all channels"], menu.Items.Cast<MenuItem>().Select(i => i.Header));
+        Assert.Equal(["Disable device for this channel", "Disable device for all channels"], menu.Items.Cast<MenuItem>().Select(i => i.Header));
         Assert.All(menu.Items.Cast<MenuItem>(), i => Assert.NotNull(i.Command));
         menu.IsOpen = false;
     });

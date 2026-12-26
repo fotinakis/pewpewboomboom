@@ -23,8 +23,8 @@ public class DeviceRowTests
     public void Hiding_works_for_one_channel_or_all()
     {
         var row = Row(Device("a"));
-        Assert.Equal("Hide device for this channel", row.HideText);
-        Assert.Equal("Hide device for all channels", row.HideEverywhereText);
+        Assert.Equal("Disable device for this channel", row.HideText);
+        Assert.Equal("Disable device for all channels", row.HideEverywhereText);
 
         row.ToggleHidden.Execute(null);
         Assert.Equal([ChannelId.Game], Channels.All.Where(id => _settings[id].Devices[0].Hidden));
@@ -39,8 +39,8 @@ public class DeviceRowTests
         var row = Row(Device("a"));
         row.ToggleHiddenEverywhere.Execute(null);
         row.Update(Device("a", hidden: true));
-        Assert.Equal("Show device for this channel", row.HideText);
-        Assert.Equal("Show device for all channels", row.HideEverywhereText);
+        Assert.Equal("Enable device for this channel", row.HideText);
+        Assert.Equal("Enable device for all channels", row.HideEverywhereText);
 
         row.ToggleHiddenEverywhere.Execute(null);
         Assert.All(Channels.All, id => Assert.False(_settings[id].Devices[0].Hidden));
