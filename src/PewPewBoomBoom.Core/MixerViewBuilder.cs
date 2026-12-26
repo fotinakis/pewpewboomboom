@@ -1,3 +1,5 @@
+using PewPewBoomBoom.Core.Eq;
+
 namespace PewPewBoomBoom.Core;
 
 /// <summary>Turns settings and the state of Windows into what the screen shows.</summary>
@@ -11,7 +13,8 @@ public static class MixerViewBuilder
         IReadOnlyCollection<DeviceExtraState> extras,
         ILookup<string, AudioSession> runningApps,
         IReadOnlySet<string> stuckApps,
-        bool routingAvailable)
+        bool routingAvailable,
+        Func<string, EqSupport>? eqSupport = null)
     {
         var names = new[] { DeviceFlow.Render, DeviceFlow.Capture }.ToDictionary(
             flow => flow,
@@ -25,12 +28,16 @@ public static class MixerViewBuilder
                 settings[id].Muted,
                 [.. settings[id].Devices.Select(d => new DeviceView(
                     d.Id, names[id.Flow()][d.Id], d.FullName, d.Enabled, d.Hidden, availableIds.Contains(d.Id), d.Id == targets[id]))],
-                ChannelViewEditor.InOrder(apps[id])))],
+                ChannelViewEditor.InOrder(apps[id]),
+                id.HasEq() ? new EqView(Support(targets[id], eqSupport), settings[id].Eq.IsOn, settings[id].Eq.Curve) : null))],
             Balance(extras),
             Batteries(settings, devices, names, extras),
             settings.ShowAux,
             routingAvailable);
     }
+
+    private static EqSupport Support(string? deviceId, Func<string, EqSupport>? support) =>
+        deviceId is null || support is null ? EqSupport.Unavailable : support(deviceId);
 
     /// <summary>Running apps, and pinned ones that aren't running. Master lists only what is running.</summary>
     private static IEnumerable<AppView> Apps(MixerSettings settings, ILookup<string, AudioSession> running, IReadOnlySet<string> stuck) =>

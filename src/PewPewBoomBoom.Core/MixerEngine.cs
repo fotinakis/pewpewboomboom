@@ -1,3 +1,5 @@
+using PewPewBoomBoom.Core.Eq;
+
 namespace PewPewBoomBoom.Core;
 
 /// <summary>
@@ -7,6 +9,7 @@ namespace PewPewBoomBoom.Core;
 public sealed class MixerEngine
 {
     private readonly IAudioSystem _audio;
+    private readonly IEqualizer? _equalizer;
     private readonly IReadOnlyList<IDeviceExtras> _extras;
     private readonly IReadOnlySet<string> _companions;
     private readonly CorrectionLimiter _limiter;
@@ -15,9 +18,10 @@ public sealed class MixerEngine
     private readonly DialGlide _glide;
     private Pass? _last;
 
-    public MixerEngine(IAudioSystem audio, MixerSettings settings, IEnumerable<IDeviceExtras>? extras = null, TimeProvider? time = null)
+    public MixerEngine(IAudioSystem audio, MixerSettings settings, IEnumerable<IDeviceExtras>? extras = null, TimeProvider? time = null, IEqualizer? equalizer = null)
     {
         _audio = audio;
+        _equalizer = equalizer;
         Settings = settings;
         _extras = [.. extras ?? []];
         _companions = _extras.SelectMany(e => e.CompanionProcesses).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -65,9 +69,11 @@ public sealed class MixerEngine
             Apply(correction);
         }
 
+        _equalizer?.Apply(EqPlanner.Plan(sorted, managed));
+
         // Without routing, no app can be moved and a restart wouldn't help.
         var stuck = snapshot.ProcessDevices is null ? new HashSet<string>() : _stuckApps.Update(apps, sorted, targets);
-        var view = MixerViewBuilder.Build(sorted, snapshot.Devices, available, targets, extras, apps, stuck, snapshot.ProcessDevices is not null);
+        var view = MixerViewBuilder.Build(sorted, snapshot.Devices, available, targets, extras, apps, stuck, snapshot.ProcessDevices is not null, _equalizer is null ? null : _equalizer.SupportFor);
         _last = new Pass(Settings, sorted, extras, AfterLevels(managed, corrections.OfType<SetSessionLevel>()), targets, view);
         return view;
     }

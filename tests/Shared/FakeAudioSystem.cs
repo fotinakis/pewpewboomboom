@@ -1,5 +1,6 @@
 using System.IO;
 using PewPewBoomBoom.Core;
+using PewPewBoomBoom.Core.Eq;
 
 namespace PewPewBoomBoom.Tests;
 
@@ -100,6 +101,29 @@ internal sealed class FakeAudioSystem : IAudioSystem
         {
             Sessions[i] = Sessions[i] with { DeviceId = Routes.GetValueOrDefault(Sessions[i].ProcessId) ?? DefaultRender! };
         }
+    }
+}
+
+internal sealed class FakeEqualizer : IEqualizer
+{
+    public event Action? Changed;
+
+    public EqSupport Support { get; private set; } = EqSupport.Ready;
+
+    public EqPlan? Plan { get; private set; }
+
+    public void Set(EqSupport support)
+    {
+        Support = support;
+        Changed?.Invoke();
+    }
+
+    public EqSupport SupportFor(string deviceId) => Support;
+
+    public void Apply(EqPlan plan) => Plan = plan;
+
+    public void Dispose()
+    {
     }
 }
 

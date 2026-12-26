@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using PewPewBoomBoom.Core.Eq;
 
 namespace PewPewBoomBoom.Core;
 
@@ -22,6 +23,7 @@ public sealed class MixerHost : IDisposable
     private readonly Func<IAudioSystem> _createAudio;
     private readonly ISettingsStore _store;
     private readonly IReadOnlyList<IDeviceExtras> _extras;
+    private readonly IEqualizer? _equalizer;
     private readonly BlockingCollection<Action<MixerEngine>?> _work = [];
     private readonly Thread _thread;
     private int _wakePending;
@@ -29,11 +31,12 @@ public sealed class MixerHost : IDisposable
     private MixerView? _last;
 
     /// <param name="createAudio">Called on the mixer's thread, which then owns the result.</param>
-    public MixerHost(Func<IAudioSystem> createAudio, ISettingsStore store, IEnumerable<IDeviceExtras> extras)
+    public MixerHost(Func<IAudioSystem> createAudio, ISettingsStore store, IEnumerable<IDeviceExtras> extras, IEqualizer? equalizer = null)
     {
         _createAudio = createAudio;
         _store = store;
         _extras = [.. extras];
+        _equalizer = equalizer;
         _thread = new Thread(Run) { IsBackground = true, Name = "Mixer" };
     }
 
@@ -98,6 +101,11 @@ public sealed class MixerHost : IDisposable
         }
 
         var settings = saved;
+        if (_equalizer is not null)
+        {
+            _equalizer.Changed += WakeForAudio;
+        }
+
         foreach (var extra in _extras)
         {
             extra.Changed += Wake;
@@ -112,7 +120,7 @@ public sealed class MixerHost : IDisposable
             try
             {
                 using var audio = _createAudio();
-                var engine = new MixerEngine(audio, settings, _extras);
+                var engine = new MixerEngine(audio, settings, _extras, equalizer: _equalizer);
                 audio.Changed += WakeForAudio;
                 try
                 {
@@ -140,6 +148,11 @@ public sealed class MixerHost : IDisposable
         foreach (var extra in _extras)
         {
             extra.Changed -= Wake;
+        }
+
+        if (_equalizer is not null)
+        {
+            _equalizer.Changed -= WakeForAudio;
         }
     }
 

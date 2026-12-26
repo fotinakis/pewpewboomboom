@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using PewPewBoomBoom.Core.Eq;
 
 namespace PewPewBoomBoom.Core;
 
@@ -32,6 +33,8 @@ public sealed record ChannelSettings
 
     /// <summary>Most preferred first.</summary>
     public ImmutableList<DeviceEntry> Devices { get; init; } = [];
+
+    public EqSettings Eq { get; init; } = EqSettings.Off;
 }
 
 public sealed record PinnedApp(string Name, ChannelId Channel);

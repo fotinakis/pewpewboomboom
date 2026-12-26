@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using PewPewBoomBoom.Core;
+using PewPewBoomBoom.Core.Eq;
 
 namespace PewPewBoomBoom.Tests;
 
@@ -51,6 +52,18 @@ public sealed class MixerHostTests : IDisposable
         Assert.Equal(3, Next().Channels[0].Devices.Count);
         _extras.Set(new DeviceExtraState(Guid.NewGuid(), true, BalanceDial.Centered));
         Assert.NotNull(Next().Balance);
+    }
+
+    [Fact]
+    public void Installing_the_equalizer_wakes_it()
+    {
+        var equalizer = new FakeEqualizer();
+        using var host = new MixerHost(() => _audio, _store, [], equalizer);
+        host.ViewChanged += _views.Add;
+        host.Start();
+        Assert.Equal(EqSupport.Ready, Next().Channels[0].Eq!.Support);
+        equalizer.Set(EqSupport.NotInstalled);
+        Assert.Equal(EqSupport.NotInstalled, Next().Channels[0].Eq!.Support);
     }
 
     [Fact]

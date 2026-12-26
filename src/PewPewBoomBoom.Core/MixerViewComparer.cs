@@ -23,5 +23,6 @@ public static class MixerViewComparer
         && a.Volume.Equals(b.Volume)
         && a.IsMuted == b.IsMuted
         && a.Devices.SequenceEqual(b.Devices)
-        && a.Apps.SequenceEqual(b.Apps);
+        && a.Apps.SequenceEqual(b.Apps)
+        && a.Eq == b.Eq;
 }

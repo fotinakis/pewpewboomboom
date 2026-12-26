@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using PewPewBoomBoom.Core.Eq;
 
 namespace PewPewBoomBoom.Core;
 
@@ -48,5 +49,6 @@ public sealed class JsonSettingsStore(string path) : ISettingsStore
         {
             Volume = Math.Clamp(channel.Volume, 0, 1),
             Devices = [.. (channel.Devices ?? []).Where(d => d?.Id is not null).DistinctBy(d => d.Id)],
+            Eq = channel.Eq is { Curve: not null } eq ? eq : EqSettings.Off,
         };
 }

@@ -1,3 +1,5 @@
+using PewPewBoomBoom.Core.Eq;
+
 namespace PewPewBoomBoom.Core;
 
 /// <summary>An immutable picture of the mixer for the screen.</summary>
@@ -13,7 +15,12 @@ public sealed record ChannelView(
     double Volume,
     bool IsMuted,
     IReadOnlyList<DeviceView> Devices,
-    IReadOnlyList<AppView> Apps);
+    IReadOnlyList<AppView> Apps,
+    EqView? Eq = null);
+
+/// <summary>Absent for a channel without an equalizer.</summary>
+/// <param name="Support">Whether it works on the output the channel uses now.</param>
+public sealed record EqView(EqSupport Support, bool IsOn, EqCurve Curve);
 
 /// <param name="IsAvailable">Connected and switched on.</param>
 /// <param name="IsInUse">The channel plays through this device now.</param>

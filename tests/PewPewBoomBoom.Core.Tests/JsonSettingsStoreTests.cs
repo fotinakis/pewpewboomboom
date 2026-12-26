@@ -1,4 +1,5 @@
 using PewPewBoomBoom.Core;
+using PewPewBoomBoom.Core.Eq;
 
 namespace PewPewBoomBoom.Tests;
 
@@ -30,6 +31,29 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.True(loaded.LevelsInitialized);
         Assert.False(loaded.ShowAux);
         Assert.Single(Directory.GetFiles(_folder));
+    }
+
+    [Fact]
+    public void Curves_survive_a_round_trip()
+    {
+        var store = new JsonSettingsStore(File);
+        var settings = SettingsEditor.SetEqGain(new MixerSettings(), ChannelId.Game, 2, -4);
+        store.Save(SettingsEditor.SetEqOn(settings, ChannelId.Game, false));
+        Assert.Equal(new EqSettings(false, EqCurve.Flat.With(2, -4)), store.Load()[ChannelId.Game].Eq);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"isOn":true}""")]
+    [InlineData("""{"isOn":true,"curve":null}""")]
+    [InlineData("""{"isOn":false,"curve":[]}""")]
+    public void Gaps_in_the_equalizer_are_repaired(string eq)
+    {
+        Directory.CreateDirectory(_folder);
+        System.IO.File.WriteAllText(File, """{"channels":{"game":{"eq":EQ},"chat":{}}}""".Replace("EQ", eq, StringComparison.Ordinal));
+        var settings = new JsonSettingsStore(File).Load();
+        Assert.Equal(EqSettings.Off, settings[ChannelId.Game].Eq);
+        Assert.Equal(EqSettings.Off, settings[ChannelId.Chat].Eq);
     }
 
     [Fact]
