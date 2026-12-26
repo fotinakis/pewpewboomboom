@@ -4,7 +4,7 @@ namespace PewPewBoomBoom.Core;
 public sealed record MixerView(
     IReadOnlyList<ChannelView> Channels,
     BalanceView? Balance,
-    BatteryView? Battery,
+    IReadOnlyList<BatteryView> Batteries,
     bool ShowAux,
     bool RoutingAvailable);
 
@@ -32,7 +32,7 @@ public sealed record AppView(string Key, string Name, bool IsRunning, bool Needs
 /// <param name="Position">0 is all game, 1 is all chat.</param>
 public sealed record BalanceView(bool IsActive, double Position);
 
-/// <summary>Present only while a device that reports its battery is switched on.</summary>
+/// <summary>The battery of a connected device. Absent while the device is switched off.</summary>
 /// <param name="Name">The device's name, as in the channels.</param>
 /// <param name="Percent">0 to 100.</param>
 public sealed record BatteryView(string Name, int Percent)

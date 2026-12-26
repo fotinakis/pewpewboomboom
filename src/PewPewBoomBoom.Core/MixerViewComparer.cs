@@ -11,7 +11,7 @@ public static class MixerViewComparer
         }
 
         return a.Balance == b.Balance
-            && a.Battery == b.Battery
+            && a.Batteries.SequenceEqual(b.Batteries)
             && a.ShowAux == b.ShowAux
             && a.RoutingAvailable == b.RoutingAvailable
             && a.Channels.Count == b.Channels.Count

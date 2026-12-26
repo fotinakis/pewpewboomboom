@@ -26,20 +26,27 @@
           </ContextMenu>
         </Button.ContextMenu>
       </Button>
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center" Visibility="{Binding HasBattery, Converter={StaticResource VisibleWhen}}">
-        <StackPanel.Style>
-          <Style TargetType="StackPanel">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextBrush}" />
-            <Style.Triggers>
-              <DataTrigger Binding="{Binding Battery.IsLow}" Value="True">
-                <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}" />
+      <ItemsControl DockPanel.Dock="Right" VerticalAlignment="Center" Focusable="False" ItemsSource="{Binding Batteries}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel x:Name="Battery" Orientation="Horizontal" Margin="0,0,12,0" Background="Transparent" ToolTip="{Binding Name}" TextElement.Foreground="{DynamicResource TextBrush}">
+              <ProgressBar Style="{DynamicResource BatteryIcon}" VerticalAlignment="Center" Maximum="100" Value="{Binding Percent, Mode=OneWay}" AutomationProperties.Name="Battery"
+                           Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=StackPanel}}" />
+              <TextBlock Text="{Binding Percent, StringFormat={}{0}%}" Margin="6,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding IsLow}" Value="True">
+                <Setter TargetName="Battery" Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}" />
               </DataTrigger>
-            </Style.Triggers>
-          </Style>
-        </StackPanel.Style>
-        <TextBlock Text="{Binding Battery.Name}" MaxWidth="200" TextTrimming="CharacterEllipsis" />
-        <TextBlock Text="{Binding Battery.Percent, StringFormat={}{0}%}" Margin="6,0,0,0" AutomationProperties.Name="Battery" />
-      </StackPanel>
+            </DataTemplate.Triggers>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <Grid DockPanel.Dock="Right" Margin="0,0,8,0" Visibility="{Binding HasUpdate, Converter={StaticResource VisibleWhen}}">
         <Button Content="Update" Style="{DynamicResource UpdateButton}" Command="{Binding InstallUpdate}" IsEnabled="{Binding CanInstallUpdate}" />
         <ProgressBar Style="{DynamicResource UpdateProgress}" VerticalAlignment="Bottom" Margin="6,0,6,3" Maximum="100" Value="{Binding UpdateProgress, Mode=OneWay}"

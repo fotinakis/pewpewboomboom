@@ -234,16 +234,16 @@ public class TrayIconTests
     public void Can_be_shown_and_removed() => Sta.Run(() => new TrayIcon(() => { }, () => { }).Dispose());
 
     [Fact]
-    public void Shows_the_battery_when_there_is_one() => Sta.Run(() =>
+    public void Shows_the_batteries_when_there_are_any() => Sta.Run(() =>
     {
-        Assert.Equal("PewPewBoomBoom", TrayIcon.TextFor(null));
-        Assert.Equal("PewPewBoomBoom\nHeadset 82%", TrayIcon.TextFor(new BatteryView("Headset", 82)));
+        Assert.Equal("PewPewBoomBoom", TrayIcon.TextFor([]));
+        Assert.Equal("PewPewBoomBoom\nBattery 82%", TrayIcon.TextFor([new BatteryView("Headset", 82)]));
 
-        var longest = new BatteryView(new string('x', 300), 100);
-        Assert.EndsWith("x 100%", TrayIcon.TextFor(longest));
+        BatteryView[] several = [new BatteryView("Headset", 82), new BatteryView("Earbuds", 9)];
+        Assert.Equal("PewPewBoomBoom\nBattery 82%, 9%", TrayIcon.TextFor(several));
         using var icon = new TrayIcon(() => { }, () => { });
-        icon.ShowBattery(longest);
-        icon.ShowBattery(null);
+        icon.ShowBatteries(several);
+        icon.ShowBatteries([]);
     });
 }
 

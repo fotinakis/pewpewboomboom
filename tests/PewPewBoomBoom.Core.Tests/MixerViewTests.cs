@@ -61,7 +61,7 @@ public class MixerViewTests
             Build.Settings((ChannelId.Master, ["s", "h"])),
             [new(headset, on, null, percent)],
             devices: [Build.Device("s"), Build.Device("h") with { ContainerId = headset, IsActive = connected }]);
-        Assert.Equal(shown ? new BatteryView("h", 82) : null, view.Battery);
+        Assert.Equal(shown ? [new BatteryView("h", 82)] : [], view.Batteries);
     }
 
     [Fact]
@@ -72,7 +72,24 @@ public class MixerViewTests
             Build.Settings((ChannelId.Master, ["s", "h"])),
             [new(silent, true, null), new(headset, true, null, 40)],
             devices: [Build.Device("s") with { ContainerId = silent }, Build.Device("h") with { ContainerId = headset }]);
-        Assert.Equal(new BatteryView("h", 40), view.Battery);
+        Assert.Equal([new BatteryView("h", 40)], view.Batteries);
+    }
+
+    [Fact]
+    public void Each_headset_shows_one_battery_in_the_order_of_the_devices()
+    {
+        var (first, second, mouse) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var view = View(
+            Build.Settings((ChannelId.Master, ["b", "s", "a"]), (ChannelId.Game, ["a", "b", "s"]), (ChannelId.Mic, ["b mic"])),
+            [new(mouse, null, null, 5), new(first, true, null, 40), new(second, null, null, 70)],
+            devices:
+            [
+                Build.Device("s"),
+                Build.Device("a") with { ContainerId = first },
+                Build.Device("b") with { ContainerId = second },
+                Build.Device("b mic", DeviceFlow.Capture) with { ContainerId = second },
+            ]);
+        Assert.Equal([new BatteryView("b", 70), new BatteryView("a", 40)], view.Batteries);
     }
 
     [Theory]
@@ -91,6 +108,6 @@ public class MixerViewTests
         Assert.False(MixerViewComparer.Same(View(settings), View(SettingsEditor.SetVolume(settings, ChannelId.Game, 0.2))));
         Assert.False(MixerViewComparer.Same(View(settings), View(SettingsEditor.MoveDevice(settings, ChannelId.Game, "h", null))));
         Assert.False(MixerViewComparer.Same(View(settings), View(settings) with { RoutingAvailable = false }));
-        Assert.False(MixerViewComparer.Same(View(settings), View(settings) with { Battery = new BatteryView("h", 50) }));
+        Assert.False(MixerViewComparer.Same(View(settings), View(settings) with { Batteries = [new BatteryView("h", 50)] }));
     }
 }
