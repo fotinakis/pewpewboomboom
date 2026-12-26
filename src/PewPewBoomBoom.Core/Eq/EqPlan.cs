@@ -18,12 +18,9 @@ public static class EqPlanner
         Channels.All.Where(HasEq).ToDictionary(id => id, id => Gains(sorted, id)),
         [.. managed.Select(s => new EqApp(s.ProcessId, s.DeviceId, sorted.ChannelFor(s.IsSystemSounds ? null : s.AppKey))).Distinct()]);
 
-    /// <summary>The outputs that need the equalizer: every one that the user can see in a channel that has one.</summary>
-    public static IReadOnlyList<string> OutputsToInstall(MixerSettings settings, IEnumerable<AudioDevice> devices, Func<string, EqSupport> support)
-    {
-        var shown = Channels.All.Where(HasEq).SelectMany(id => settings[id].Devices).Where(d => !d.Hidden).Select(d => d.Id).ToHashSet();
-        return [.. devices.Where(d => d.IsActive && shown.Contains(d.Id) && support(d.Id) == EqSupport.NotInstalled).Select(d => d.Id)];
-    }
+    /// <summary>The outputs that need the equalizer: every one that the user can see in a channel that has one, plugged in or not.</summary>
+    public static IReadOnlyList<string> OutputsToInstall(MixerSettings settings, Func<string, EqSupport> support) =>
+        [.. Channels.All.Where(HasEq).SelectMany(id => settings[id].Devices).Where(d => !d.Hidden).Select(d => d.Id).Distinct().Where(id => support(id) == EqSupport.NotInstalled)];
 
     /// <summary>Master's curve comes on top of a channel's own, as its volume does.</summary>
     private static IReadOnlyList<double> Gains(MixerSettings settings, ChannelId id)

@@ -73,10 +73,9 @@ public class EqTests
     [Fact]
     public void Installs_only_on_outputs_the_user_can_see()
     {
-        var settings = Build.Settings((ChannelId.Master, ["a", "hidden", "done", "gone"]), (ChannelId.Game, ["b", "hidden"]), (ChannelId.Mic, ["mic"]));
+        var settings = Build.Settings((ChannelId.Master, ["a", "hidden", "done"]), (ChannelId.Game, ["b", "a", "hidden"]), (ChannelId.Mic, ["mic"]));
         settings = SettingsEditor.SetDeviceHiddenEverywhere(settings, "hidden", true);
-        AudioDevice[] devices = [Build.Device("a"), Build.Device("b"), Build.Device("hidden"), Build.Device("done"), Build.Device("mic", DeviceFlow.Capture), Build.Device("gone") with { IsActive = false }];
-        Assert.Equal(["a", "b"], EqPlanner.OutputsToInstall(settings, devices, id => id == "done" ? EqSupport.Ready : EqSupport.NotInstalled));
+        Assert.Equal(["a", "b"], EqPlanner.OutputsToInstall(settings, id => id == "done" ? EqSupport.Ready : EqSupport.NotInstalled));
     }
 
     [Fact]

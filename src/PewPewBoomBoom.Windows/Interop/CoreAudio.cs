@@ -124,6 +124,12 @@ internal interface ISimpleAudioVolume
     [PreserveSig] int GetMute(out int muted);
 }
 
+[ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioMeterInformation
+{
+    [PreserveSig] int GetPeakValue(out float level);
+}
+
 /// <summary>Undocumented, but stable since Windows 7. It is what the Sound control panel uses.</summary>
 [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IPolicyConfig

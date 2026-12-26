@@ -9,6 +9,19 @@
     <InternalsVisibleTo Include="PewPewBoomBoom.Windows.Tests" />
   </ItemGroup>
 
+  <!-- Built by cargo, because .NET can't make what Windows' audio engine loads. A build without it has no equalizer. -->
+  <PropertyGroup>
+    <EqPluginFile>..\PewPewBoomBoom.EqPlugin\target\x86_64-pc-windows-gnu\release\ppbb_eq.dll</EqPluginFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(EqPluginFile)" LogicalName="eq-plugin.dll" Condition="Exists('$(EqPluginFile)')" />
+  </ItemGroup>
+
+  <Target Name="RequireEqPlugin" BeforeTargets="BeforeBuild" Condition="'$(IsRelease)' == 'true'">
+    <Error Text="The equalizer plug-in hasn't been built. See docs/maintaining.md." Condition="!Exists('$(EqPluginFile)')" />
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\PewPewBoomBoom.Core\PewPewBoomBoom.Core.csproj" />
   </ItemGroup>
