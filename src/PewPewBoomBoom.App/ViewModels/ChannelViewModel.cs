@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using PewPewBoomBoom.Core;
+using PewPewBoomBoom.Core.Eq;
 
 namespace PewPewBoomBoom.App.ViewModels;
 
@@ -24,6 +25,10 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     public string MuteName => $"Mute {Name}";
 
     public bool AcceptsApps => Id != ChannelId.Mic;
+
+    public bool HasEq => Eq is not null;
+
+    public EqViewModel? Eq { get; } = id.HasEq() ? new EqViewModel(id, edit) : null;
 
     /// <summary>The devices that aren't hidden, in their real order.</summary>
     public ObservableCollection<DeviceRow> Devices { get; } = [];
@@ -107,6 +112,11 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         }
 
         Set(ref _isMuted, view.IsMuted, nameof(IsMuted));
+        if (view.Eq is not null)
+        {
+            Eq?.Update(view.Eq);
+        }
+
         UpdateDevices();
         UpdateApps();
         Notify(nameof(CanExpand));

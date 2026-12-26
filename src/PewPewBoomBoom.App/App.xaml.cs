@@ -4,13 +4,16 @@ using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using PewPewBoomBoom.App.Setup;
 using PewPewBoomBoom.App.ViewModels;
 using PewPewBoomBoom.Core;
+using PewPewBoomBoom.Core.Eq;
 using PewPewBoomBoom.Core.Updates;
 using PewPewBoomBoom.SteelSeries;
 using PewPewBoomBoom.Updates;
 using PewPewBoomBoom.Windows;
+using PewPewBoomBoom.Windows.Equalizer;
 
 namespace PewPewBoomBoom.App;
 
@@ -26,6 +29,7 @@ public partial class App : Application
     private SingleInstance? _instance;
     private SteelSeriesExtras? _headset;
     private BluetoothExtras? _bluetooth;
+    private PluginEqualizer? _equalizer;
     private MixerHost? _host;
     private TrayIcon? _tray;
     private MainWindow? _window;
@@ -61,7 +65,8 @@ public partial class App : Application
 
         _headset = new SteelSeriesExtras(new HidHeadsetPortFinder());
         _bluetooth = new BluetoothExtras(new WindowsBatterySource());
-        _host = new MixerHost(() => new WindowsAudioSystem(), new JsonSettingsStore(options.SettingsPath), [_headset, _bluetooth]);
+        _equalizer = EqPlugin.IsAvailable ? new PluginEqualizer(Registry.LocalMachine, EqPlugin.Folder, log.Write) : null;
+        _host = new MixerHost(() => new WindowsAudioSystem(), new JsonSettingsStore(options.SettingsPath), [_headset, _bluetooth], _equalizer);
         var startup = StartupRegistration.ForThisApp();
         if (_setup.IsInstalled)
         {
@@ -69,12 +74,14 @@ public partial class App : Application
         }
 
         var updates = CreateUpdates(e.Args, options, log);
-        var viewModel = new MainViewModel(
+        MainViewModel? viewModel = null;
+        viewModel = new MainViewModel(
             change => _host.Post(engine => engine.Edit(change)),
             startup,
             () => _ = InstallUpdateAsync(updates),
             () => _ = updates.CheckNowAsync(Task.Delay, _closing.Token),
-            canCheckForUpdates: _setup.IsInstalled);
+            canCheckForUpdates: _setup.IsInstalled,
+            () => _ = InstallEqAsync(viewModel!.Eq));
         viewModel.ShowUpdate(updates.Status);
         updates.Changed += status => Dispatcher.BeginInvoke(() => viewModel.ShowUpdate(status));
         _window = new MainWindow(viewModel, new JsonWindowPlaceStore(options.WindowPath, log.Write));
@@ -117,6 +124,7 @@ public partial class App : Application
         _closing.Cancel();
         _tray?.Dispose();
         _host?.Dispose();
+        _equalizer?.Dispose();
         _headset?.Dispose();
         _bluetooth?.Dispose();
         _instance?.Dispose();
@@ -168,6 +176,21 @@ public partial class App : Application
         {
             Shutdown();
         }
+    }
+
+    private async Task InstallEqAsync(EqPanelViewModel panel)
+    {
+        if (_equalizer is not { } equalizer || !panel.CanInstall)
+        {
+            return;
+        }
+
+        panel.ShowInstall(EqInstallState.Installing);
+        var outputs = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _host!.Post(engine => outputs.SetResult(EqPlanner.OutputsToInstall(engine.Settings, equalizer.SupportFor)));
+        var result = await EqSetup.InstallAsync(await outputs.Task);
+        panel.ShowInstall(result == EqSetupResult.Failed ? EqInstallState.Failed : EqInstallState.Idle);
+        equalizer.Recheck();
     }
 
     private void ShowWindow() => _window?.ShowInFront();

@@ -1,5 +1,6 @@
 using PewPewBoomBoom.App.ViewModels;
 using PewPewBoomBoom.Core;
+using PewPewBoomBoom.Core.Eq;
 
 namespace PewPewBoomBoom.App.Tests;
 
@@ -17,7 +18,7 @@ internal sealed class Rig
         {
             Edits++;
             Settings = change(Settings);
-        }, Startup, () => Installs++, () => Checks++, canCheckForUpdates: true);
+        }, Startup, () => Installs++, () => Checks++, canCheckForUpdates: true, () => EqInstalls++);
         Show(channels);
     }
 
@@ -36,11 +37,13 @@ internal sealed class Rig
 
     public int Checks { get; private set; }
 
+    public int EqInstalls { get; private set; }
+
     public static DeviceView Device(string id, bool enabled = true, bool hidden = false, bool available = true, bool inUse = false) =>
         new(id, id, $"{id} (Full)", enabled, hidden, available, inUse);
 
-    public static ChannelView Channel(ChannelId id, IReadOnlyList<DeviceView>? devices = null, IReadOnlyList<AppView>? apps = null, double volume = 0.5, bool muted = false) =>
-        new(id, volume, muted, devices ?? [], apps ?? []);
+    public static ChannelView Channel(ChannelId id, IReadOnlyList<DeviceView>? devices = null, IReadOnlyList<AppView>? apps = null, double volume = 0.5, bool muted = false, EqView? eq = null) =>
+        new(id, volume, muted, devices ?? [], apps ?? [], eq);
 
     public void Show(params ChannelView[] channels) => Show(null, true, true, channels);
 

@@ -24,7 +24,7 @@ public class MainWindowTests
         Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV", enabled: false), Device("USB DAC with a very long name", available: false), Device("Virtual Output", hidden: true),
     ];
 
-    private static ChannelView[] Sample(bool headset) =>
+    internal static ChannelView[] Sample(bool headset) =>
     [
         Channel(ChannelId.Master, headset ? Outputs : [Device("Wireless Headset", available: false), Device("Speakers", inUse: true), Device("TV")], [new AppView("firefox.exe", "Firefox", true, false), new AppView("spotify.exe", "Spotify", true, false)], 0.8),
         Channel(ChannelId.Game, Outputs, [new AppView("steam.exe", "Steam", true, false), new AppView("doom.exe", "DOOM", false, false)], 1),

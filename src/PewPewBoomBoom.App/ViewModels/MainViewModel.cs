@@ -14,7 +14,7 @@ public sealed class MainViewModel : ObservableObject
     private IReadOnlyList<BatteryView> _batteries = [];
     private UpdateStatus _update = UpdateStatus.None;
 
-    public MainViewModel(Action<Func<MixerSettings, MixerSettings>> edit, IStartupRegistration startup, Action installUpdate, Action checkForUpdates, bool canCheckForUpdates)
+    public MainViewModel(Action<Func<MixerSettings, MixerSettings>> edit, IStartupRegistration startup, Action installUpdate, Action checkForUpdates, bool canCheckForUpdates, Action installEq)
     {
         _edit = edit;
         _startup = startup;
@@ -22,6 +22,7 @@ public sealed class MainViewModel : ObservableObject
         CheckForUpdates = new Command(checkForUpdates);
         CanCheckForUpdates = canCheckForUpdates;
         Channels = [.. Core.Channels.All.Select(id => new ChannelViewModel(id, edit))];
+        Eq = new EqPanelViewModel(Channels.Select(c => c.Eq).OfType<EqViewModel>(), installEq);
     }
 
     public IReadOnlyList<ChannelViewModel> Channels { get; }
@@ -36,6 +37,8 @@ public sealed class MainViewModel : ObservableObject
 
     public ChannelViewModel Aux => Channels[(int)ChannelId.Aux];
 
+    public EqPanelViewModel Eq { get; }
+
     public bool ShowAux
     {
         get => _showAux;
@@ -43,6 +46,7 @@ public sealed class MainViewModel : ObservableObject
         {
             if (Set(ref _showAux, value))
             {
+                CloseHiddenEq();
                 _edit(s => SettingsEditor.SetShowAux(s, value));
             }
         }
@@ -120,6 +124,14 @@ public sealed class MainViewModel : ObservableObject
         Notify(nameof(UpdateProgress));
     }
 
+    private void CloseHiddenEq()
+    {
+        if (!_showAux && Aux.Eq is { } eq)
+        {
+            eq.IsOpen = false;
+        }
+    }
+
     public void Update(MixerView view)
     {
         foreach (var channel in view.Channels)
@@ -128,6 +140,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         Set(ref _showAux, view.ShowAux, nameof(ShowAux));
+        CloseHiddenEq();
         RoutingAvailable = view.RoutingAvailable;
         Batteries = view.Batteries;
         if (_balance != view.Balance)

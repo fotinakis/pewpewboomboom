@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using Microsoft.Win32;
 using PewPewBoomBoom.Core.Updates;
 using PewPewBoomBoom.Updates;
+using PewPewBoomBoom.Windows.Equalizer;
 
 namespace PewPewBoomBoom.App.Setup;
 
@@ -17,6 +19,8 @@ public sealed class SetupProgram(AppIdentity identity, string program)
         identity.IsRelease && string.Equals(Path.GetFullPath(program), Path.GetFullPath(Path.Combine(identity.InstallPath, $"{identity.Id}.exe")), StringComparison.OrdinalIgnoreCase);
 
     public static SetupProgram ForThisApp() => new(AppIdentity.Current, Environment.ProcessPath!);
+
+    public void Log(Exception exception) => _log.Write(exception);
 
     /// <returns>The exit code, or null when the app itself should start.</returns>
     public int? Run(string[] arguments)
@@ -101,6 +105,17 @@ public sealed class SetupProgram(AppIdentity identity, string program)
             using var folder = Folder();
             if (setup is not null && SingleInstance.Stop(identity.Id, TimeSpan.FromSeconds(15)))
             {
+                // Has to go first, because only the app can remove it. If the user says no to Windows, everything stays.
+                if (EqInstaller.InstalledVersion(Registry.LocalMachine) is not null && EqSetup.Remove() is not EqSetupResult.Done and var result)
+                {
+                    if (result == EqSetupResult.Failed)
+                    {
+                        MessageBox.Show(problem, identity.Id);
+                    }
+
+                    return false;
+                }
+
                 new Uninstaller(folder, new AppRegistration(identity.Id, folder.App), new StartupRegistration(folder.App, identity.Id)).Run();
                 return true;
             }

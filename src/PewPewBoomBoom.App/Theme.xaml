@@ -113,6 +113,60 @@
     </Setter>
   </Style>
 
+  <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+    <Setter Property="Padding" Value="22,11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource WindowBrush}" />
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Body" CornerRadius="6" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Body" Property="Opacity" Value="0.9" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property="IsEnabled" Value="False">
+        <Setter Property="Foreground" Value="{StaticResource QuietBrush}" />
+        <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <!-- Checked while its panel is open. The one who uses it colors it while the equalizer is on. -->
+  <Style x:Key="EqButton" TargetType="ToggleButton" BasedOn="{StaticResource FlatButton}">
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="Body" CornerRadius="6" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="IsMouseOver" Value="True" />
+                <Condition Property="Background" Value="Transparent" />
+              </MultiTrigger.Conditions>
+              <Setter TargetName="Body" Property="Background" Value="{StaticResource HoverBrush}" />
+            </MultiTrigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Body" Property="BorderBrush" Value="{StaticResource TextBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Tag holds the color when on. -->
   <Style x:Key="Switch" TargetType="ToggleButton">
     <Setter Property="Cursor" Value="Hand" />
@@ -178,6 +232,81 @@
               </Thumb>
             </Track.Thumb>
           </Track>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Half of the line behind an equalizer band. Tag turns it, because a progress bar only grows sideways. -->
+  <Style x:Key="EqFaderHalf" TargetType="ProgressBar">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ProgressBar">
+          <Grid Height="6">
+            <Grid.LayoutTransform>
+              <RotateTransform Angle="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+            </Grid.LayoutTransform>
+            <Border x:Name="PART_Track" />
+            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{StaticResource AccentBrush}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="EqFaderPart" TargetType="RepeatButton">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RepeatButton">
+          <Border Background="Transparent" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Colored from the middle, where a band changes nothing, to the knob. -->
+  <Style x:Key="EqFader" TargetType="Slider">
+    <Setter Property="Orientation" Value="Vertical" />
+    <Setter Property="Minimum" Value="-12" />
+    <Setter Property="Maximum" Value="12" />
+    <Setter Property="SmallChange" Value="1" />
+    <Setter Property="LargeChange" Value="3" />
+    <Setter Property="IsMoveToPointEnabled" Value="True" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Slider">
+          <Grid Width="44" Background="Transparent">
+            <Border Width="6" CornerRadius="3" Background="{StaticResource RaisedBrush}" />
+            <Grid Margin="0,9">
+              <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition />
+              </Grid.RowDefinitions>
+              <ProgressBar Style="{StaticResource EqFaderHalf}" Tag="-90" HorizontalAlignment="Center" Maximum="12" Value="{Binding Gain, Mode=OneWay}" />
+              <ProgressBar Grid.Row="1" Style="{StaticResource EqFaderHalf}" Tag="90" HorizontalAlignment="Center" Maximum="12" Value="{Binding Cut, Mode=OneWay}" />
+            </Grid>
+            <Track x:Name="PART_Track" Orientation="Vertical">
+              <Track.IncreaseRepeatButton>
+                <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource EqFaderPart}" />
+              </Track.IncreaseRepeatButton>
+              <Track.DecreaseRepeatButton>
+                <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource EqFaderPart}" />
+              </Track.DecreaseRepeatButton>
+              <Track.Thumb>
+                <Thumb Height="18" Cursor="SizeNS" Focusable="False">
+                  <Thumb.Template>
+                    <ControlTemplate TargetType="Thumb">
+                      <Ellipse Width="18" Height="18" Fill="{StaticResource TextBrush}" />
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </Grid>
         </ControlTemplate>
       </Setter.Value>
     </Setter>

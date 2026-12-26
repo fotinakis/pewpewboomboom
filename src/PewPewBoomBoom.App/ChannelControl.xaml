@@ -157,7 +157,21 @@
               AutomationProperties.Name="{Binding VolumeName}" Value="{Binding Volume}" PreviewMouseWheel="OnFaderWheel" />
 
       <DockPanel Grid.Row="3" Margin="2,0,0,10">
-        <ToggleButton DockPanel.Dock="Right" Content="Mute" Style="{StaticResource MuteButton}" AutomationProperties.Name="{Binding MuteName}" IsChecked="{Binding IsMuted}" />
+        <ToggleButton DockPanel.Dock="Right" Content="Mute" Padding="8,6" Style="{StaticResource MuteButton}" AutomationProperties.Name="{Binding MuteName}" IsChecked="{Binding IsMuted}" />
+        <ToggleButton DockPanel.Dock="Right" Content="EQ" Padding="8,6" Margin="0,0,6,0" AutomationProperties.Name="{Binding Eq.Title}" IsChecked="{Binding Eq.IsOpen}"
+                      Visibility="{Binding HasEq, Converter={StaticResource VisibleWhen}}">
+          <ToggleButton.Style>
+            <Style TargetType="ToggleButton" BasedOn="{StaticResource EqButton}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Eq.IsActive}" Value="True">
+                  <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                  <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                  <Setter Property="Foreground" Value="{StaticResource WindowBrush}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ToggleButton.Style>
+        </ToggleButton>
         <TextBlock Text="{Binding VolumeText}" VerticalAlignment="Center" FontSize="15" Foreground="{StaticResource TextBrush}" />
       </DockPanel>
 

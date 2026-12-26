@@ -13,6 +13,7 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
     <DockPanel Margin="2,0,0,10">
@@ -84,8 +85,10 @@
                             Visibility="{Binding DataContext.ShowAux, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleWhen}}" />
     </UniformGrid>
 
+    <local:EqPanel Grid.Row="2" DataContext="{Binding Eq}" Margin="0,10,0,0" Visibility="{Binding IsOpen, Converter={StaticResource VisibleWhen}}" />
+
     <!-- The columns match the channels above, with the dial under Game and Chat. -->
-    <Grid Grid.Row="2" Margin="-5,10,-5,0" Visibility="{Binding HasBalance, Converter={StaticResource VisibleWhen}}">
+    <Grid Grid.Row="3" Margin="-5,10,-5,0" Visibility="{Binding HasBalance, Converter={StaticResource VisibleWhen}}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="2*" />
@@ -124,6 +127,6 @@
     </Grid>
 
     <!-- What the user is dragging is drawn here, above everything else. -->
-    <Canvas x:Name="DragLayer" Grid.RowSpan="3" IsHitTestVisible="False" />
+    <Canvas x:Name="DragLayer" Grid.RowSpan="4" IsHitTestVisible="False" />
   </Grid>
 </Window>

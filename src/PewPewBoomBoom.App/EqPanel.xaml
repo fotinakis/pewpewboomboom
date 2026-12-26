@@ -1,0 +1,83 @@
+<UserControl x:Class="PewPewBoomBoom.App.EqPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhen" />
+  </UserControl.Resources>
+
+  <Border Background="{StaticResource PanelBrush}" CornerRadius="8" Padding="16,12,16,12" Height="214">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="32">
+        <TextBlock Text="{Binding Shown.Title}" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" />
+        <StackPanel Orientation="Horizontal" Visibility="{Binding Shown.IsReady, Converter={StaticResource VisibleWhen}, FallbackValue=Collapsed}">
+          <ToggleButton Margin="8,0,24,0" Style="{StaticResource Switch}" Tag="{StaticResource AccentBrush}" AutomationProperties.Name="EQ on" IsChecked="{Binding Shown.IsOn}" />
+          <ItemsControl ItemsSource="{Binding Shown.Presets}" Focusable="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Content="{Binding Name}" Command="{Binding Choose}" Margin="0,0,8,0">
+                  <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsChosen}" Value="True">
+                          <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Button.Style>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+
+      <Grid>
+        <ItemsControl ItemsSource="{Binding Shown.Bands}" Margin="0,10,0,0" Focusable="False" Visibility="{Binding Shown.IsReady, Converter={StaticResource VisibleWhen}, FallbackValue=Collapsed}">
+          <ItemsControl.Style>
+            <Style TargetType="ItemsControl">
+              <Setter Property="Opacity" Value="0.55" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Shown.IsOn}" Value="True">
+                  <Setter Property="Opacity" Value="1" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ItemsControl.Style>
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Rows="1" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding GainText}" HorizontalAlignment="Center" Foreground="{StaticResource TextBrush}" />
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Name}" HorizontalAlignment="Center" Foreground="{StaticResource QuietBrush}" />
+                <Slider Style="{StaticResource EqFader}" Margin="0,2" HorizontalAlignment="Center" Value="{Binding Gain}" AutomationProperties.Name="{Binding AutomationName}" PreviewMouseWheel="OnWheel" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding Shown.NeedsInstall, Converter={StaticResource VisibleWhen}, FallbackValue=Collapsed}">
+          <Button Style="{StaticResource PrimaryButton}" Command="{Binding Install}" IsEnabled="{Binding CanInstall}" AutomationProperties.Name="Install EQ">
+            <StackPanel Orientation="Horizontal">
+              <Path Margin="0,0,9,0" VerticalAlignment="Center" StrokeThickness="2" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="M7.5,1 L14,3.5 V8.5 C14,12.5 11,15 7.5,16 C4,15 1,12.5 1,8.5 V3.5 Z" />
+              <TextBlock Text="Install EQ" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <TextBlock Text="Install failed" Margin="0,8,0,0" HorizontalAlignment="Center" Foreground="{StaticResource WarningBrush}" Visibility="{Binding InstallFailed, Converter={StaticResource VisibleWhen}}" />
+        </StackPanel>
+
+        <TextBlock Text="Unavailable" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource QuietBrush}"
+                   Visibility="{Binding Shown.IsUnavailable, Converter={StaticResource VisibleWhen}, FallbackValue=Collapsed}" />
+      </Grid>
+    </DockPanel>
+  </Border>
+</UserControl>
