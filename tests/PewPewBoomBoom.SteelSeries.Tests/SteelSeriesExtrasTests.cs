@@ -23,17 +23,19 @@ public sealed class SteelSeriesExtrasTests : IDisposable
     }
 
     [Fact]
-    public async Task Reports_power_and_dial_changes_only()
+    public async Task Reports_power_battery_and_dial_changes_only()
     {
         _port.Reply = "00B003025F036464";
         _extras.Start();
-        Assert.Equal(new DeviceExtraState(_port.ContainerId, true, new BalanceDial(1, 1)), await NextAsync());
+        Assert.Equal(new DeviceExtraState(_port.ContainerId, true, new BalanceDial(1, 1), 95), await NextAsync());
         await Task.Delay(100);
         Assert.Equal(0, _changed.CurrentCount);
 
         _port.Reply = "00B003025F036432";
         Assert.Equal(new BalanceDial(1, 0.5), (await NextAsync())!.Dial);
-        _port.Reply = "00B002025F036432";
+        _port.Reply = "00B003025E036432";
+        Assert.Equal(94, (await NextAsync())!.BatteryPercent);
+        _port.Reply = "00B002025E036432";
         Assert.False((await NextAsync())!.IsPoweredOn);
     }
 

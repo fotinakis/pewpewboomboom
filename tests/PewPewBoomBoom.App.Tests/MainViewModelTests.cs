@@ -30,6 +30,24 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void Battery_appears_only_with_a_reading()
+    {
+        var changed = new List<string?>();
+        _rig.Main.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Assert.False(_rig.Main.HasBattery);
+
+        _rig.Battery = new BatteryView("Headset", 82);
+        _rig.Show();
+        Assert.True(_rig.Main.HasBattery);
+        Assert.Equal(new BatteryView("Headset", 82), _rig.Main.Battery);
+        Assert.Equal(["Battery", "HasBattery"], changed.Order());
+
+        _rig.Battery = null;
+        _rig.Show();
+        Assert.False(_rig.Main.HasBattery);
+    }
+
+    [Fact]
     public void Aux_can_be_hidden()
     {
         _rig.Main.ShowAux = false;

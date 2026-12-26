@@ -140,6 +140,17 @@ public class MixerEngineTests
     }
 
     [Fact]
+    public void Battery_is_shown_and_kept_while_the_dial_turns()
+    {
+        void Charge(int percent, double game) => _extras.Set(new DeviceExtraState(Headset, true, new BalanceDial(game, 1), percent));
+        Charge(80, 1);
+        Assert.Null(_engine.FollowDial());
+        Assert.Equal(new BatteryView("headphones", 80), _engine.Reconcile().Battery);
+        Charge(80, 0.5);
+        Assert.Equal(new BatteryView("headphones", 80), _engine.FollowDial()!.Battery);
+    }
+
+    [Fact]
     public void Works_with_no_add_ons_and_a_plain_unplug()
     {
         var engine = new MixerEngine(_audio, _engine.Settings);

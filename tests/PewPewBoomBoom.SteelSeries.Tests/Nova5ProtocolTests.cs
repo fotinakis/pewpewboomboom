@@ -16,6 +16,14 @@ public class Nova5ProtocolTests
         Assert.Equal(new HeadsetStatus(on, battery, new BalanceDial(game, chat)), Nova5Protocol.Parse(Convert.FromHexString(hex)));
 
     [Theory]
+    [InlineData("00B0030200036464", 0)]
+    [InlineData("00B0030264036464", 100)]
+    [InlineData("00B0030265036464", null)]
+    [InlineData("00B00302FF036464", null)]
+    public void Battery_is_unknown_when_the_reading_is_impossible(string hex, int? battery) =>
+        Assert.Equal(new HeadsetStatus(true, battery, BalanceDial.Centered), Nova5Protocol.Parse(Convert.FromHexString(hex)));
+
+    [Theory]
     [InlineData("")]
     [InlineData("00B003")]
     [InlineData("00B103025F036464")]

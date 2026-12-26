@@ -103,6 +103,7 @@ public class MainWindowTests
         {
             Assert.All(new[] { "Master", "Game", "Chat", "Mic", "Aux", "Balance", "Restart app", "80%" }, text => Assert.True(Shows(window, text), text));
             Assert.False(Shows(window, "Routing unavailable"));
+            Assert.False(Shows(window, MainWindow.FixedTitle));
             Assert.False(Shows(window, "Virtual Output"));
         },
         "headset-on");
@@ -120,15 +121,61 @@ public class MainWindowTests
     public void Shows_a_typical_setup() => WithWindow(
         (window, _) => Assert.All(new[] { "Wireless Headset", "Speakers", "Webcam", "Discord", "Balance" }, text => Assert.True(Shows(window, text), text)),
         "readme",
-        rig => rig.Show(
-            new BalanceView(true, 0.4),
-            true,
-            true,
-            Channel(ChannelId.Master, [Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV", enabled: false)], [new AppView("firefox.exe", "Firefox", true, false), new AppView("steam.exe", "Steam", true, false)], 0.65),
-            Channel(ChannelId.Game, [Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV")], [new AppView("doom.exe", "DOOM", true, false)], 0.8),
-            Channel(ChannelId.Chat, [Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV", enabled: false)], [new AppView("discord.exe", "Discord", true, false)], 0.5),
-            Channel(ChannelId.Mic, [Device("Wireless Headset", inUse: true), Device("Webcam")], volume: 0.9),
-            Channel(ChannelId.Aux, [Device("Speakers", inUse: true), Device("TV"), Device("Wireless Headset", enabled: false)], [new AppView("spotify.exe", "Spotify", true, false)], 0.35)));
+        rig =>
+        {
+            rig.Battery = new BatteryView("Wireless Headset", 82);
+            rig.Show(
+                new BalanceView(true, 0.4),
+                true,
+                true,
+                Channel(ChannelId.Master, [Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV", enabled: false)], [new AppView("firefox.exe", "Firefox", true, false), new AppView("steam.exe", "Steam", true, false)], 0.65),
+                Channel(ChannelId.Game, [Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV")], [new AppView("doom.exe", "DOOM", true, false)], 0.8),
+                Channel(ChannelId.Chat, [Device("Wireless Headset", inUse: true), Device("Speakers"), Device("TV", enabled: false)], [new AppView("discord.exe", "Discord", true, false)], 0.5),
+                Channel(ChannelId.Mic, [Device("Wireless Headset", inUse: true), Device("Webcam")], volume: 0.9),
+                Channel(ChannelId.Aux, [Device("Speakers", inUse: true), Device("TV"), Device("Wireless Headset", enabled: false)], [new AppView("spotify.exe", "Spotify", true, false)], 0.35));
+        });
+
+    [Theory]
+    [InlineData(82, "TextBrush")]
+    [InlineData(12, "WarningBrush")]
+    public void Shows_the_battery_and_warns_when_it_is_low(int percent, string brush) => WithWindow(
+        (window, rig) =>
+        {
+            var level = Find<TextBlock>(window).Single(t => t.IsVisible && t.Text == $"{percent}%");
+            Assert.Equal(window.FindResource(brush), level.Foreground);
+
+            rig.Battery = null;
+            rig.Show();
+            Sta.Settle();
+            Assert.False(level.IsVisible);
+        },
+        $"battery-{percent}",
+        rig =>
+        {
+            rig.Battery = new BatteryView("Wireless Headset", percent);
+            rig.Show(new BalanceView(true, 0.5), true, true, Sample(headset: true));
+        });
+
+    [Fact]
+    public void The_top_row_fits_the_smallest_window() => WithWindow(
+        (window, rig) =>
+        {
+            Resize(window, window.MinWidth, window.MinHeight);
+            rig.Main.ShowUpdate(new UpdateStatus(UpdateStage.Failed));
+            Sta.Settle();
+            Save(window, "battery-crowded");
+            var edges = new[] { "Routing unavailable", "Update failed", "100%", "Settings" }
+                .Select(text => Find<TextBlock>(window).First(t => t.IsVisible && t.Text == text))
+                .Select(t => (Left: t.TranslatePoint(default, window).X, t.ActualWidth, Wanted: t.DesiredSize.Width - t.Margin.Left - t.Margin.Right))
+                .ToList();
+            Assert.All(edges, e => Assert.True(e.ActualWidth >= e.Wanted - 1));
+            Assert.All(edges.Zip(edges.Skip(1)), pair => Assert.True(pair.First.Left + pair.First.ActualWidth <= pair.Second.Left));
+        },
+        prepare: rig =>
+        {
+            rig.Battery = new BatteryView("A wireless headset with a very long name", 100);
+            rig.Show(null, true, false, Sample(headset: true));
+        });
 
     [Fact]
     public void Shows_the_headset_switched_off() => WithWindow(

@@ -4,8 +4,8 @@ namespace PewPewBoomBoom.Tests;
 
 public class MixerViewTests
 {
-    private static MixerView View(MixerSettings settings, DeviceExtraState[]? extras = null, AudioSession[]? sessions = null, string[]? stuck = null) =>
-        MixerViewBuilder.Build(settings, new HashSet<string> { "s" }, Build.Targets(game: "s"), extras ?? [], AppSessions.ByApp(sessions ?? []), (stuck ?? []).ToHashSet(), true);
+    private static MixerView View(MixerSettings settings, DeviceExtraState[]? extras = null, AudioSession[]? sessions = null, string[]? stuck = null, AudioDevice[]? devices = null) =>
+        MixerViewBuilder.Build(settings, devices ?? [], new HashSet<string> { "s" }, Build.Targets(game: "s"), extras ?? [], AppSessions.ByApp(sessions ?? []), (stuck ?? []).ToHashSet(), true);
 
     private static ChannelView Channel(MixerView view, ChannelId id) => view.Channels.Single(c => c.Id == id);
 
@@ -48,6 +48,39 @@ public class MixerViewTests
         Assert.Null(View(new MixerSettings()).Balance);
     }
 
+    [Theory]
+    [InlineData(true, 82, true, true)]
+    [InlineData(null, 82, true, true)]
+    [InlineData(false, 82, true, false)]
+    [InlineData(true, null, true, false)]
+    [InlineData(true, 82, false, false)]
+    public void Battery_is_shown_while_the_headset_is_on_and_reports_it(bool? on, int? percent, bool connected, bool shown)
+    {
+        var headset = Guid.NewGuid();
+        var view = View(
+            Build.Settings((ChannelId.Master, ["s", "h"])),
+            [new(headset, on, null, percent)],
+            devices: [Build.Device("s"), Build.Device("h") with { ContainerId = headset, IsActive = connected }]);
+        Assert.Equal(shown ? new BatteryView("h", 82) : null, view.Battery);
+    }
+
+    [Fact]
+    public void Battery_skips_a_device_without_a_reading()
+    {
+        var (silent, headset) = (Guid.NewGuid(), Guid.NewGuid());
+        var view = View(
+            Build.Settings((ChannelId.Master, ["s", "h"])),
+            [new(silent, true, null), new(headset, true, null, 40)],
+            devices: [Build.Device("s") with { ContainerId = silent }, Build.Device("h") with { ContainerId = headset }]);
+        Assert.Equal(new BatteryView("h", 40), view.Battery);
+    }
+
+    [Theory]
+    [InlineData(16, false)]
+    [InlineData(15, true)]
+    [InlineData(0, true)]
+    public void Battery_is_low_from_15_percent(int percent, bool low) => Assert.Equal(low, new BatteryView("h", percent).IsLow);
+
     [Fact]
     public void Comparer_sees_content_not_references()
     {
@@ -58,5 +91,6 @@ public class MixerViewTests
         Assert.False(MixerViewComparer.Same(View(settings), View(SettingsEditor.SetVolume(settings, ChannelId.Game, 0.2))));
         Assert.False(MixerViewComparer.Same(View(settings), View(SettingsEditor.MoveDevice(settings, ChannelId.Game, "h", null))));
         Assert.False(MixerViewComparer.Same(View(settings), View(settings) with { RoutingAvailable = false }));
+        Assert.False(MixerViewComparer.Same(View(settings), View(settings) with { Battery = new BatteryView("h", 50) }));
     }
 }

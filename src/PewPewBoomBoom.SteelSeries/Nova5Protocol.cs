@@ -2,7 +2,8 @@ using PewPewBoomBoom.Core;
 
 namespace PewPewBoomBoom.SteelSeries;
 
-public sealed record HeadsetStatus(bool IsPoweredOn, int BatteryPercent, BalanceDial Dial);
+/// <param name="BatteryPercent">Null when the headset gives no usable reading.</param>
+public sealed record HeadsetStatus(bool IsPoweredOn, int? BatteryPercent, BalanceDial Dial);
 
 /// <summary>
 /// The status exchange of the Arctis Nova 5 family. The status command is known from open source headset drivers. The
@@ -31,6 +32,6 @@ public static class Nova5Protocol
             return null;
         }
 
-        return new HeadsetStatus(report[2] == On, report[4], new BalanceDial(report[6] / 100.0, report[7] / 100.0));
+        return new HeadsetStatus(report[2] == On, report[4] <= 100 ? report[4] : null, new BalanceDial(report[6] / 100.0, report[7] / 100.0));
     }
 }

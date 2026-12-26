@@ -5,6 +5,7 @@ public static class MixerViewBuilder
 {
     public static MixerView Build(
         MixerSettings settings,
+        IReadOnlyCollection<AudioDevice> devices,
         IReadOnlySet<string> availableIds,
         IReadOnlyDictionary<ChannelId, string?> targets,
         IReadOnlyCollection<DeviceExtraState> extras,
@@ -26,6 +27,7 @@ public static class MixerViewBuilder
                     d.Id, names[id.Flow()][d.Id], d.FullName, d.Enabled, d.Hidden, availableIds.Contains(d.Id), d.Id == targets[id]))],
                 ChannelViewEditor.InOrder(apps[id])))],
             Balance(extras),
+            Battery(settings, devices, names, extras),
             settings.ShowAux,
             routingAvailable);
     }
@@ -34,6 +36,27 @@ public static class MixerViewBuilder
     private static IEnumerable<AppView> Apps(MixerSettings settings, ILookup<string, AudioSession> running, IReadOnlySet<string> stuck) =>
         running.Select(app => new AppView(app.Key, app.First().AppName, true, stuck.Contains(app.Key)))
             .Concat(settings.Pins.Where(p => p.Value.Channel != ChannelId.Master && !running.Contains(p.Key)).Select(p => new AppView(p.Key, p.Value.Name, false, false)));
+
+    private static BatteryView? Battery(
+        MixerSettings settings,
+        IReadOnlyCollection<AudioDevice> devices,
+        Dictionary<DeviceFlow, IReadOnlyDictionary<string, string>> names,
+        IReadOnlyCollection<DeviceExtraState> extras)
+    {
+        foreach (var extra in extras.Where(e => e.IsPoweredOn != false))
+        {
+            var parts = devices.Where(d => d.IsActive && d.ContainerId == extra.ContainerId).Select(d => d.Id).ToHashSet();
+            var name = Channels.All
+                .SelectMany(c => settings[c].Devices.Where(d => parts.Contains(d.Id)).Select(d => names[c.Flow()][d.Id]))
+                .FirstOrDefault();
+            if (extra.BatteryPercent is { } percent && name is not null)
+            {
+                return new BatteryView(name, percent);
+            }
+        }
+
+        return null;
+    }
 
     public static BalanceView? Balance(IReadOnlyCollection<DeviceExtraState> extras)
     {

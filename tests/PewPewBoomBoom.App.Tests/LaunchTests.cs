@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using Microsoft.Win32;
+using PewPewBoomBoom.Core;
 
 namespace PewPewBoomBoom.App.Tests;
 
@@ -231,6 +232,19 @@ public class TrayIconTests
 {
     [Fact]
     public void Can_be_shown_and_removed() => Sta.Run(() => new TrayIcon(() => { }, () => { }).Dispose());
+
+    [Fact]
+    public void Shows_the_battery_when_there_is_one() => Sta.Run(() =>
+    {
+        Assert.Equal("PewPewBoomBoom", TrayIcon.TextFor(null));
+        Assert.Equal("PewPewBoomBoom\nHeadset 82%", TrayIcon.TextFor(new BatteryView("Headset", 82)));
+
+        var longest = new BatteryView(new string('x', 300), 100);
+        Assert.EndsWith("x 100%", TrayIcon.TextFor(longest));
+        using var icon = new TrayIcon(() => { }, () => { });
+        icon.ShowBattery(longest);
+        icon.ShowBattery(null);
+    });
 }
 
 public class TitleBarTests

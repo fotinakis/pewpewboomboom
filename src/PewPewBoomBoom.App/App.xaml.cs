@@ -79,7 +79,11 @@ public partial class App : Application
         _window.QuitRequested += Shutdown;
         _tray = new TrayIcon(ShowWindow, Shutdown);
         _host.Failed += log.Write;
-        _host.ViewChanged += view => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => viewModel.Update(view));
+        _host.ViewChanged += view => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+        {
+            viewModel.Update(view);
+            _tray.ShowBattery(view.Battery);
+        });
         _host.Start();
 
         switch (options.WindowFor(WindowPlacement.Front, WindowPlacement.IsFullScreenInUse))

@@ -3,7 +3,7 @@ using PewPewBoomBoom.Core;
 namespace PewPewBoomBoom.SteelSeries;
 
 /// <summary>
-/// Reports headset power and the balance dial. The dongle stays connected when the headset is off, so Windows
+/// Reports headset power, battery and the balance dial. The dongle stays connected when the headset is off, so Windows
 /// can't tell, and the headset doesn't announce changes, so it is asked again and again, at the rate
 /// <see cref="DialPace"/> sets.
 /// </summary>
@@ -95,7 +95,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, DialPace? pace 
                 while (status is null);
 
                 missed = 0;
-                Publish(new DeviceExtraState(port.ContainerId, status.IsPoweredOn, status.Dial));
+                Publish(new DeviceExtraState(port.ContainerId, status.IsPoweredOn, status.Dial, status.BatteryPercent));
                 wait = _pace.Next(status.Dial);
             }
             catch (OperationCanceledException) when (!stop.IsCancellationRequested && ++missed < 5)

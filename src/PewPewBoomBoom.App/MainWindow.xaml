@@ -26,6 +26,20 @@
           </ContextMenu>
         </Button.ContextMenu>
       </Button>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center" Visibility="{Binding HasBattery, Converter={StaticResource VisibleWhen}}">
+        <StackPanel.Style>
+          <Style TargetType="StackPanel">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextBrush}" />
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Battery.IsLow}" Value="True">
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </StackPanel.Style>
+        <TextBlock Text="{Binding Battery.Name}" MaxWidth="200" TextTrimming="CharacterEllipsis" />
+        <TextBlock Text="{Binding Battery.Percent, StringFormat={}{0}%}" Margin="6,0,0,0" AutomationProperties.Name="Battery" />
+      </StackPanel>
       <Grid DockPanel.Dock="Right" Margin="0,0,8,0" Visibility="{Binding HasUpdate, Converter={StaticResource VisibleWhen}}">
         <Button Content="Update" Style="{DynamicResource UpdateButton}" Command="{Binding InstallUpdate}" IsEnabled="{Binding CanInstallUpdate}" />
         <ProgressBar Style="{DynamicResource UpdateProgress}" VerticalAlignment="Bottom" Margin="6,0,6,3" Maximum="100" Value="{Binding UpdateProgress, Mode=OneWay}"
@@ -39,8 +53,7 @@
                  Visibility="{Binding IsUpToDate, Converter={StaticResource VisibleWhen}}" />
       <TextBlock DockPanel.Dock="Right" Text="Update check failed" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}"
                  Visibility="{Binding UpdateCheckFailed, Converter={StaticResource VisibleWhen}}" />
-      <TextBlock Text="PewPewBoomBoom" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
-      <TextBlock Text="Routing unavailable" Margin="16,2,0,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}">
+      <TextBlock Text="Routing unavailable" Margin="2,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}">
         <TextBlock.Style>
           <Style TargetType="TextBlock">
             <Setter Property="Visibility" Value="Collapsed" />

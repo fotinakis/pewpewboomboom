@@ -62,7 +62,7 @@ public sealed class MixerEngine
 
         // Without routing, no app can be moved and a restart wouldn't help.
         var stuck = snapshot.ProcessDevices is null ? new HashSet<string>() : _stuckApps.Update(apps, sorted, targets);
-        var view = MixerViewBuilder.Build(sorted, available, targets, extras, apps, stuck, snapshot.ProcessDevices is not null);
+        var view = MixerViewBuilder.Build(sorted, snapshot.Devices, available, targets, extras, apps, stuck, snapshot.ProcessDevices is not null);
         _last = new Pass(Settings, sorted, extras, AfterLevels(managed, corrections.OfType<SetSessionLevel>()), targets, view);
         return view;
     }

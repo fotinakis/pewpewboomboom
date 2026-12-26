@@ -11,6 +11,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _showAux = true;
     private bool _routingAvailable = true;
     private BalanceView? _balance;
+    private BatteryView? _battery;
     private UpdateStatus _update = UpdateStatus.None;
 
     public MainViewModel(Action<Func<MixerSettings, MixerSettings>> edit, IStartupRegistration startup, Action installUpdate, Action checkForUpdates, bool canCheckForUpdates)
@@ -70,6 +71,20 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>0 is all game, 100 is all chat.</summary>
     public double BalancePosition => (_balance?.Position ?? 0.5) * 100;
 
+    public BatteryView? Battery
+    {
+        get => _battery;
+        private set
+        {
+            if (Set(ref _battery, value))
+            {
+                Notify(nameof(HasBattery));
+            }
+        }
+    }
+
+    public bool HasBattery => _battery is not null;
+
     public Command InstallUpdate { get; }
 
     public Command CheckForUpdates { get; }
@@ -115,6 +130,7 @@ public sealed class MainViewModel : ObservableObject
 
         Set(ref _showAux, view.ShowAux, nameof(ShowAux));
         RoutingAvailable = view.RoutingAvailable;
+        Battery = view.Battery;
         if (_balance != view.Balance)
         {
             _balance = view.Balance;

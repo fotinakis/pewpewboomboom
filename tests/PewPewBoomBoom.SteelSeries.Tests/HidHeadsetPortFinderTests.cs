@@ -25,6 +25,6 @@ public class HidHeadsetPortFinderTests
         }
         while (status is null);
 
-        Assert.InRange(status.BatteryPercent, 0, 100);
+        Assert.InRange(status.BatteryPercent ?? -1, 0, 100);
     }
 }
