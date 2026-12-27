@@ -24,15 +24,23 @@ public sealed class SingleInstance : IDisposable
     /// <returns>Null when another copy is running. That copy is told to show itself.</returns>
     public static SingleInstance? TryAcquire(string name, Action shown, Action quit)
     {
-        var signal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName(name), out var isFirst);
-        if (isFirst)
+        try
         {
-            return new SingleInstance(name, signal, shown, quit);
+            var signal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName(name), out var isFirst);
+            if (isFirst)
+            {
+                return new SingleInstance(name, signal, shown, quit);
+            }
+
+            AllowOthersInFront();
+            signal.Set();
+            signal.Dispose();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The other copy runs as administrator, so it can't be told.
         }
 
-        AllowOthersInFront();
-        signal.Set();
-        signal.Dispose();
         return null;
     }
 

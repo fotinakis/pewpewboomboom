@@ -38,8 +38,8 @@ public sealed class JsonSettingsStore(string path) : ISettingsStore
     {
         Channels = Channels.All.ToImmutableDictionary(id => id, id => Repair(settings.Channels?.GetValueOrDefault(id))),
         Pins = (settings.Pins ?? ImmutableDictionary<string, PinnedApp>.Empty)
-            .Where(p => p.Value is not null && p.Value.Channel.AcceptsPins())
-            .ToImmutableDictionary(),
+            .Where(p => p.Value is not null && Channels.All.Contains(p.Value.Channel) && p.Value.Channel.AcceptsPins())
+            .ToImmutableDictionary(p => p.Key, p => p.Value with { Name = p.Value.Name ?? p.Key }),
     };
 
     private static ChannelSettings Repair(ChannelSettings? channel) => channel is null
@@ -47,6 +47,12 @@ public sealed class JsonSettingsStore(string path) : ISettingsStore
         : channel with
         {
             Volume = Math.Clamp(channel.Volume, 0, 1),
-            Devices = [.. (channel.Devices ?? []).Where(d => d?.Id is not null).DistinctBy(d => d.Id).Select(d => d.Hidden ? d with { Enabled = false, Hidden = false } : d)],
+            Devices = [.. (channel.Devices ?? []).Where(d => d?.Id is not null).DistinctBy(d => d.Id).Select(Repair)],
         };
+
+    private static DeviceEntry Repair(DeviceEntry device)
+    {
+        var name = device.Name ?? device.FullName ?? device.Id;
+        return device with { Name = name, FullName = device.FullName ?? name, Enabled = device.Enabled && !device.Hidden, Hidden = false };
+    }
 }

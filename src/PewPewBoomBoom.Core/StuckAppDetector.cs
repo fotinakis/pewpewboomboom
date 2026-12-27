@@ -4,7 +4,7 @@ namespace PewPewBoomBoom.Core;
 public sealed class StuckAppDetector(TimeProvider time)
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
-    private readonly Dictionary<string, DateTimeOffset> _misplacedSince = [];
+    private readonly Dictionary<string, long> _misplacedSince = [];
 
     public IReadOnlySet<string> Update(
         ILookup<string, AudioSession> apps, MixerSettings settings, IReadOnlyDictionary<ChannelId, string?> targets)
@@ -15,13 +15,13 @@ public sealed class StuckAppDetector(TimeProvider time)
             _misplacedSince.Remove(key);
         }
 
-        var now = time.GetUtcNow();
+        var now = time.GetTimestamp();
         foreach (var key in misplaced)
         {
             _misplacedSince.TryAdd(key, now);
         }
 
-        return _misplacedSince.Where(p => now - p.Value >= Patience).Select(p => p.Key).ToHashSet();
+        return _misplacedSince.Where(p => time.GetElapsedTime(p.Value, now) >= Patience).Select(p => p.Key).ToHashSet();
     }
 
     private static bool IsMisplaced(IEnumerable<AudioSession> sessions, ChannelId channel, IReadOnlyDictionary<ChannelId, string?> targets)

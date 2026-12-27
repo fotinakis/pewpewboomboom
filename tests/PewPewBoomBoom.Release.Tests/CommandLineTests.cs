@@ -36,4 +36,11 @@ public class CommandRunnerTests
         Assert.Throws<ReleaseException>(() => _runner.Read("git", "rev-parse", "--verify", "--quiet", "no-such-thing"));
         _runner.Run("git", "--version");
     }
+
+    [Fact]
+    public void A_missing_program_is_explained()
+    {
+        var problem = Assert.Throws<ReleaseException>(() => _runner.Read("ppbb-no-such-program"));
+        Assert.Contains("ppbb-no-such-program", problem.Message, StringComparison.Ordinal);
+    }
 }

@@ -136,6 +136,11 @@ public sealed class MixerHost : IDisposable
         {
             extra.Changed -= Wake;
         }
+
+        if (!ReferenceEquals(settings, saved))
+        {
+            Save(settings, SaveAttemptsOnExit);
+        }
     }
 
     /// <summary>Returns when the host stops, or when the audio system keeps failing and needs to be opened again.</summary>
@@ -203,9 +208,14 @@ public sealed class MixerHost : IDisposable
                 }
             }
 
-            if (!ReferenceEquals(engine.Settings, saved) && (unsaved.Elapsed >= SaveDelay || _work.IsCompleted))
+            if (_work.IsCompleted)
             {
-                if (Save(engine.Settings, _work.IsCompleted ? SaveAttemptsOnExit : 1))
+                break;
+            }
+
+            if (!ReferenceEquals(engine.Settings, saved) && unsaved.Elapsed >= SaveDelay)
+            {
+                if (Save(engine.Settings, attempts: 1))
                 {
                     saved = engine.Settings;
                     unsaved.Reset();
@@ -214,11 +224,6 @@ public sealed class MixerHost : IDisposable
                 {
                     unsaved.Restart();
                 }
-            }
-
-            if (_work.IsCompleted)
-            {
-                break;
             }
         }
     }

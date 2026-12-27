@@ -6,17 +6,16 @@ namespace PewPewBoomBoom.Core;
 /// </summary>
 public sealed class CorrectionLimiter(TimeProvider time, int burst = 5, int windowSeconds = 10)
 {
-    private readonly Dictionary<string, Queue<DateTimeOffset>> _history = [];
+    private readonly Dictionary<string, Queue<long>> _history = [];
 
     public bool TryCorrect(string key)
     {
-        var now = time.GetUtcNow();
         if (!_history.TryGetValue(key, out var times))
         {
-            _history[key] = times = new Queue<DateTimeOffset>();
+            _history[key] = times = new Queue<long>();
         }
 
-        while (times.TryPeek(out var oldest) && now - oldest > TimeSpan.FromSeconds(windowSeconds))
+        while (times.TryPeek(out var oldest) && time.GetElapsedTime(oldest) > TimeSpan.FromSeconds(windowSeconds))
         {
             times.Dequeue();
         }
@@ -26,7 +25,7 @@ public sealed class CorrectionLimiter(TimeProvider time, int burst = 5, int wind
             return false;
         }
 
-        times.Enqueue(now);
+        times.Enqueue(time.GetTimestamp());
         return true;
     }
 

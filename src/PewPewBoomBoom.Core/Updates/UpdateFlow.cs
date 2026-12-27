@@ -132,7 +132,7 @@ public sealed class UpdateFlow(IUpdater updater, Action<Exception> failed, bool 
         await _updater.WaitAsync(cancel).ConfigureAwait(false);
         try
         {
-            await updater.DownloadAsync(progress => Change(_ => new UpdateStatus(UpdateStage.Downloading, progress)), cancel).ConfigureAwait(false);
+            await updater.DownloadAsync(progress => Change(now => now.Progress == progress ? null : new UpdateStatus(UpdateStage.Downloading, progress)), cancel).ConfigureAwait(false);
             await updater.HandOverAsync(cancel).ConfigureAwait(false);
             return true;
         }

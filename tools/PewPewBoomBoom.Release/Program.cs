@@ -46,7 +46,7 @@ try
 
     return 0;
 }
-catch (Exception exception) when (exception is ReleaseException or IOException or CryptographicException or HttpRequestException or TimeoutException or PewPewBoomBoom.Core.Updates.UntrustedReleaseException)
+catch (Exception exception) when (exception is ReleaseException or IOException or UnauthorizedAccessException or CryptographicException or HttpRequestException or TimeoutException or PewPewBoomBoom.Core.Updates.UntrustedReleaseException)
 {
     Console.Error.WriteLine($"Stopped: {exception.Message}");
     return 1;

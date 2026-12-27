@@ -18,6 +18,17 @@ public class CorrectionLimiterTests
     }
 
     [Fact]
+    public void A_corrected_clock_does_not_make_the_pause_longer()
+    {
+        var time = new ManualTime();
+        var limiter = new CorrectionLimiter(time, burst: 1, windowSeconds: 10);
+        Assert.True(limiter.TryCorrect("a"));
+        time.SetClock(-3600);
+        time.Advance(11);
+        Assert.True(limiter.TryCorrect("a"));
+    }
+
+    [Fact]
     public void A_user_action_clears_the_pause()
     {
         var limiter = new CorrectionLimiter(new ManualTime(), burst: 1);
@@ -47,6 +58,14 @@ public class StuckAppDetectorTests
         _time.Advance(1);
         Assert.Equal(["g.exe"], Update("s"));
         Assert.Empty(Update("h"));
+        Assert.Empty(Update("s"));
+    }
+
+    [Fact]
+    public void A_corrected_clock_does_not_look_like_waiting()
+    {
+        Update("s");
+        _time.SetClock(3600);
         Assert.Empty(Update("s"));
     }
 

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 
 namespace PewPewBoomBoom.Release;
@@ -25,11 +26,23 @@ public sealed class CommandRunner(string folder) : ICommandRunner
     private string Start(string program, string[] arguments, bool read)
     {
         var start = new ProcessStartInfo(program, arguments) { WorkingDirectory = folder, RedirectStandardOutput = read, UseShellExecute = false };
-        using var process = Process.Start(start)!;
+        using var process = Launch(start);
         var output = read ? process.StandardOutput.ReadToEnd().Trim() : "";
         process.WaitForExit();
         return process.ExitCode == 0
             ? output
             : throw new ReleaseException($"{program} {arguments.FirstOrDefault()} failed with code {process.ExitCode}.");
+    }
+
+    private static Process Launch(ProcessStartInfo start)
+    {
+        try
+        {
+            return Process.Start(start)!;
+        }
+        catch (Win32Exception exception)
+        {
+            throw new ReleaseException($"{start.FileName} can't be started. {exception.Message}");
+        }
     }
 }

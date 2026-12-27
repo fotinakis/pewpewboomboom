@@ -160,12 +160,20 @@ internal sealed class MemoryStore(MixerSettings? settings = null) : ISettingsSto
 internal sealed class ManualTime : TimeProvider
 {
     private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private TimeSpan _elapsed;
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
     public override DateTimeOffset GetUtcNow() => _now;
 
-    public override long GetTimestamp() => _now.Ticks;
+    public override long GetTimestamp() => _elapsed.Ticks;
 
-    public void Advance(double seconds) => _now += TimeSpan.FromSeconds(seconds);
+    public void Advance(double seconds)
+    {
+        _now += TimeSpan.FromSeconds(seconds);
+        _elapsed += TimeSpan.FromSeconds(seconds);
+    }
+
+    /// <summary>Changes what the clock shows, as when Windows corrects it. No time passes.</summary>
+    public void SetClock(double seconds) => _now += TimeSpan.FromSeconds(seconds);
 }

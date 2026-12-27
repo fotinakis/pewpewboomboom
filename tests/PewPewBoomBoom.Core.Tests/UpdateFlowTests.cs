@@ -41,7 +41,7 @@ public class UpdateFlowTests
         await _flow.CheckAsync(default);
         Assert.True(await _flow.InstallAsync(default));
         Assert.Equal((1, 1), (_updater.Downloads, _updater.Installs));
-        Assert.Equal(new UpdateStatus(UpdateStage.Downloading, 50), _seen[^1]);
+        Assert.Equal([new(UpdateStage.Available), new(UpdateStage.Downloading), new(UpdateStage.Downloading, 50)], _seen);
         Assert.False(await _flow.InstallAsync(default));
     }
 
@@ -166,6 +166,7 @@ public class UpdateFlowTests
         public Task DownloadAsync(Action<int> progress, CancellationToken cancel)
         {
             Downloads++;
+            progress(50);
             progress(50);
             return Problem is null ? Task.CompletedTask : Task.FromException(Problem);
         }

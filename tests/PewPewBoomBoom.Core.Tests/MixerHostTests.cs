@@ -178,6 +178,30 @@ public sealed class MixerHostTests : IDisposable
     }
 
     [Fact]
+    public void Saves_on_exit_even_if_audio_is_gone()
+    {
+        var opened = 0;
+        using var host = new MixerHost(() => ++opened == 1 ? _audio : throw new InvalidOperationException("not coming back"), _store, []);
+        host.ViewChanged += _views.Add;
+        host.Failed += _errors.Add;
+        host.Start();
+        Next();
+        host.Post(e =>
+        {
+            _audio.CaptureError = new InvalidOperationException("service stopped");
+            e.Edit(s => SettingsEditor.SetVolume(s, ChannelId.Game, 0.25));
+        });
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.True(_errors.TryTake(out _, TimeSpan.FromSeconds(5)));
+            _audio.RaiseChanged();
+        }
+
+        host.Dispose();
+        Assert.Equal(0.25, _store.Saved![ChannelId.Game].Volume);
+    }
+
+    [Fact]
     public void Sound_waits_for_the_first_answer_about_a_headset()
     {
         var headset = Guid.NewGuid();

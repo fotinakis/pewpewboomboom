@@ -56,6 +56,24 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.Equal(["z.exe"], settings.Pins.Keys);
     }
 
+    [Fact]
+    public void Missing_names_and_unknown_channels_do_not_stop_the_mixer()
+    {
+        Directory.CreateDirectory(_folder);
+        System.IO.File.WriteAllText(File, """
+            {"channels":{"game":{"devices":[{"id":"a"},{"id":"b","name":"B"}]}},
+             "pins":{"x.exe":{"channel":"game"},"y.exe":{"name":"Y","channel":99}}}
+            """);
+        var settings = new JsonSettingsStore(File).Load();
+        Assert.Equal([new DeviceEntry("a", "a", "a"), new DeviceEntry("b", "B", "B")], settings[ChannelId.Game].Devices);
+        Assert.Equal(new PinnedApp("x.exe", ChannelId.Game), Assert.Single(settings.Pins).Value);
+
+        var audio = new FakeAudioSystem();
+        audio.AddDevice("new");
+        audio.AddApp(1, "y.exe");
+        Assert.Equal(3, new MixerEngine(audio, settings).Reconcile().Channels.Single(c => c.Id == ChannelId.Game).Devices.Count);
+    }
+
     /// <summary>Up to 0.4.0, a device could be switched off, hidden, or both.</summary>
     [Fact]
     public void Device_choices_from_older_versions_carry_over()

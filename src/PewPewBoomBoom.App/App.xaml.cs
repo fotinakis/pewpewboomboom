@@ -52,9 +52,9 @@ public partial class App : Application
             log.Write(args.Exception);
             args.Handled = true;
             _isBroken = true;
-            if (options.StartedSignal is not null && !_isConfirmed)
+            if (_tray is null || (options.StartedSignal is not null && !_isConfirmed))
             {
-                // Setup is waiting, and brings the old version back.
+                // Without a tray icon nobody can see or close the app. When setup is waiting, it brings the old version back.
                 Environment.Exit(1);
             }
         };
