@@ -105,6 +105,11 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
             for (var i = 0; SetupDiEnumDeviceInterfaces(set, 0, hid, i, ref item); i++)
             {
                 SetupDiGetDeviceInterfaceDetail(set, item, 0, 0, out var length, 0);
+                if (length <= sizeof(int))
+                {
+                    continue; // Unplugged while the list is being read.
+                }
+
                 var detail = Marshal.AllocHGlobal(length);
                 try
                 {

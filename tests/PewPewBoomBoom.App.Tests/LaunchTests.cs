@@ -1,4 +1,6 @@
 using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
 using Microsoft.Win32;
 using PewPewBoomBoom.Core;
@@ -196,6 +198,18 @@ public class AppIdentityTests
         Assert.DoesNotContain("PRIVATE", identity.ReleaseKey, StringComparison.Ordinal);
         using var key = identity.OpenReleaseKey();
         Assert.Equal(256, key.KeySize);
+    }
+}
+
+public class DllLoadingTests
+{
+    [Fact]
+    public void Windows_DLLs_come_only_from_the_system_folder()
+    {
+        var app = typeof(App).Assembly;
+        var parts = app.GetReferencedAssemblies().Where(a => a.Name!.StartsWith("PewPewBoomBoom.", StringComparison.Ordinal)).Select(Assembly.Load).Append(app).ToList();
+        Assert.Equal(5, parts.Count);
+        Assert.All(parts, part => Assert.Equal(DllImportSearchPath.System32, part.GetCustomAttribute<DefaultDllImportSearchPathsAttribute>()?.Paths));
     }
 }
 
