@@ -105,8 +105,7 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         }
 
         Set(ref _isMuted, view.IsMuted, nameof(IsMuted));
-        UpdateDevices();
-        UpdateApps();
+        Refresh();
     }
 
     /// <summary>Drops a device above or below another in this channel.</summary>
@@ -129,8 +128,7 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     public void Preview(Func<ChannelView, ChannelView>? change)
     {
         _preview = change;
-        UpdateDevices();
-        UpdateApps();
+        Refresh();
     }
 
     /// <summary>Shows a device above or below another without moving it, or where it is for null.</summary>
@@ -144,8 +142,7 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         var expected = new Expected(change);
         _expected.Add(expected);
         _view = _view is null ? null : change(_view);
-        UpdateDevices();
-        UpdateApps();
+        Refresh();
         return expected.Apply;
     }
 
@@ -183,10 +180,11 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     private static string? Before(ChannelView view, string deviceId, string targetId, bool below) =>
         below ? view.Devices.Select(d => d.Id).SkipWhile(id => id != targetId).Skip(1).FirstOrDefault(id => id != deviceId) : targetId;
 
-    private void UpdateDevices()
+    private void Refresh()
     {
-        if (Shown is { } view)
+        if (_view is not null)
         {
+            var view = _preview?.Invoke(_view) ?? _view;
             Sync(Devices, view.Devices.Where(d => d.IsEnabled));
             Sync(OtherDevices, view.Devices.Where(d => !d.IsEnabled));
             for (var i = 0; i < Devices.Count; i++)
@@ -198,21 +196,13 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
             {
                 Notify(nameof(DeviceFullName));
             }
+
+            CollectionSync.Update(Apps, view.Apps, r => r.Key, a => a.Key, a => new AppRow(a, edit), (r, a) => r.Update(a));
         }
     }
 
     private void Sync(ObservableCollection<DeviceRow> rows, IEnumerable<DeviceView> devices) =>
         CollectionSync.Update(rows, [.. devices], r => r.Id, d => d.Id, d => new DeviceRow(Id, d, SetDeviceEnabled), (r, d) => r.Update(d));
-
-    private void UpdateApps()
-    {
-        if (Shown is { } view)
-        {
-            CollectionSync.Update(Apps, view.Apps, r => r.Key, a => a.Key, a => new AppRow(a, edit), (r, a) => r.Update(a));
-        }
-    }
-
-    private ChannelView? Shown => _view is null || _preview is null ? _view : _preview(_view);
 
     private sealed class Expected(Func<ChannelView, ChannelView> change)
     {

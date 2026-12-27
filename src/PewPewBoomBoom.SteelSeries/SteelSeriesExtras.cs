@@ -12,68 +12,30 @@ namespace PewPewBoomBoom.SteelSeries;
 /// <param name="checkInterval">How long after a status reply to ask again.</param>
 /// <param name="replyTimeout">How long the dongle has to take a request, and then to answer it.</param>
 /// <param name="retryInterval">How long to wait before opening the dongle again.</param>
-public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? checkInterval = null, TimeSpan? replyTimeout = null, TimeSpan? retryInterval = null) : IDeviceExtras
+public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? checkInterval = null, TimeSpan? replyTimeout = null, TimeSpan? retryInterval = null)
+    : BackgroundExtras(retryInterval ?? TimeSpan.FromSeconds(2))
 {
     private const int MissedRepliesBeforeReopening = 5;
 
     private readonly TimeSpan _replyTimeout = replyTimeout ?? TimeSpan.FromSeconds(1);
-    private readonly TimeSpan _retryInterval = retryInterval ?? TimeSpan.FromSeconds(2);
     private readonly TimeSpan _checkInterval = checkInterval ?? TimeSpan.FromMinutes(1);
-    private readonly CancellationTokenSource _stop = new();
-    private volatile IReadOnlyList<DeviceExtraState> _states = [];
-    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private Task? _loop;
 
-    public event Action? Changed;
+    public override IReadOnlyCollection<string> CompanionProcesses => ["steelseriessonar.exe"];
 
-    public IReadOnlyList<DeviceExtraState> States => _states;
-
-    public IReadOnlyCollection<string> CompanionProcesses { get; } = ["steelseriessonar.exe"];
-
-    public Task Ready => _ready.Task;
-
-    public void Start() => _loop ??= Task.Run(() => RunAsync(_stop.Token));
-
-    public void Dispose()
+    /// <remarks>
+    /// The last known state stands while the dongle is busy or silent, because guessing that a silent headset is on would
+    /// send sound to nobody.
+    /// </remarks>
+    protected override async Task LookAsync(CancellationToken cancel)
     {
-        if (!_stop.IsCancellationRequested)
+        using var port = finder.Open();
+        if (port is null)
         {
-            _stop.Cancel();
-            _loop?.Wait(TimeSpan.FromSeconds(3));
+            Publish([]);
         }
-    }
-
-    private async Task RunAsync(CancellationToken stop)
-    {
-        while (!stop.IsCancellationRequested)
+        else
         {
-            try
-            {
-                using var port = finder.Open();
-                if (port is null)
-                {
-                    Publish(null);
-                }
-                else
-                {
-                    await FollowAsync(port, stop).ConfigureAwait(false);
-                }
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                // Unplugged, busy or silent. The last known state stands until the next look, because guessing
-                // that a silent headset is on would send sound to nobody.
-            }
-
-            _ready.TrySetResult();
-            try
-            {
-                await Task.Delay(_retryInterval, stop).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
+            await FollowAsync(port, cancel).ConfigureAwait(false);
         }
     }
 
@@ -106,11 +68,11 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? check
                     continue;
                 }
 
-                Publish(new DeviceExtraState(port.ContainerId, status.IsPoweredOn, status.Dial, status.BatteryPercent));
+                Publish([new DeviceExtraState(port.ContainerId, status.IsPoweredOn, status.Dial, status.BatteryPercent)]);
             }
 
             // One lost reply says nothing about the headset, so the last known state stands.
-            _ready.TrySetResult();
+            StopWaiting();
             missed = answered ? 0 : missed + 1;
         }
     }
@@ -141,17 +103,5 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? check
         {
             return null;
         }
-    }
-
-    private void Publish(DeviceExtraState? state)
-    {
-        IReadOnlyList<DeviceExtraState> next = state is null ? [] : [state];
-        if (!_states.SequenceEqual(next))
-        {
-            _states = next;
-            Changed?.Invoke();
-        }
-
-        _ready.TrySetResult();
     }
 }

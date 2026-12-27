@@ -45,17 +45,7 @@ public sealed class MixerHost : IDisposable
 
     public void Start() => _thread.Start();
 
-    public void Post(Action<MixerEngine> action)
-    {
-        try
-        {
-            _work.Add(action);
-        }
-        catch (InvalidOperationException)
-        {
-            // Shutting down.
-        }
-    }
+    public void Post(Action<MixerEngine> action) => Add(action);
 
     public void Dispose()
     {
@@ -79,14 +69,19 @@ public sealed class MixerHost : IDisposable
     {
         if (Interlocked.Exchange(ref _wakePending, 1) == 0)
         {
-            try
-            {
-                _work.Add(null);
-            }
-            catch (InvalidOperationException)
-            {
-                // Shutting down.
-            }
+            Add(null);
+        }
+    }
+
+    private void Add(Action<MixerEngine>? work)
+    {
+        try
+        {
+            _work.Add(work);
+        }
+        catch (InvalidOperationException)
+        {
+            // Shutting down.
         }
     }
 

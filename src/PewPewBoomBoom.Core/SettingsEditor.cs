@@ -16,18 +16,8 @@ public static class SettingsEditor
             : settings;
 
     /// <summary>Moves a device in front of another, or to the end when <paramref name="beforeId"/> is null.</summary>
-    public static MixerSettings MoveDevice(MixerSettings settings, ChannelId channel, string deviceId, string? beforeId)
-    {
-        var devices = settings[channel].Devices;
-        if (deviceId == beforeId || devices.Find(d => d.Id == deviceId) is not { } entry)
-        {
-            return settings;
-        }
-
-        var others = devices.Remove(entry);
-        var index = others.FindIndex(d => d.Id == beforeId);
-        return settings.With(channel, c => c with { Devices = others.Insert(index < 0 ? others.Count : index, entry) });
-    }
+    public static MixerSettings MoveDevice(MixerSettings settings, ChannelId channel, string deviceId, string? beforeId) =>
+        settings.With(channel, c => ListOrder.Move(c.Devices, d => d.Id, deviceId, beforeId) is var moved && moved == c.Devices ? c : c with { Devices = [.. moved] });
 
     /// <summary>Sends an app to a channel and keeps it there.</summary>
     public static MixerSettings PinApp(MixerSettings settings, string appKey, string appName, ChannelId channel) =>

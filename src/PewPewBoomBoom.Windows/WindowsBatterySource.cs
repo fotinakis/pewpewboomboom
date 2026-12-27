@@ -11,11 +11,10 @@ public sealed unsafe class WindowsBatterySource : IBatterySource
 {
     /// <summary>Not documented by Microsoft. Windows' own Bluetooth settings show the same value.</summary>
     private static readonly PropertyKey Battery = new("104EA319-6EE2-4701-BD47-8DDBF425BBE5", 2);
-    private static readonly PropertyKey Container = new("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C", 2);
 
     public IReadOnlyList<BatteryReading> Read()
     {
-        var wanted = stackalloc[] { new DeviceQuery.PropertyId { Key = Container }, new DeviceQuery.PropertyId { Key = Battery } };
+        var wanted = stackalloc[] { new DeviceQuery.PropertyId { Key = PropertyKey.Container }, new DeviceQuery.PropertyId { Key = Battery } };
         var hasBattery = new DeviceQuery.Filter { Operator = DeviceQuery.Exists, Property = new DeviceQuery.Property { Id = new DeviceQuery.PropertyId { Key = Battery } } };
         Marshal.ThrowExceptionForHR(DeviceQuery.DevGetObjects(DeviceQuery.Devices, 0, 2, wanted, 1, &hasBattery, out var count, out var devices));
         try
@@ -43,7 +42,7 @@ public sealed unsafe class WindowsBatterySource : IBatterySource
         int? percent = null;
         foreach (ref readonly var property in new ReadOnlySpan<DeviceQuery.Property>(device.Properties, device.PropertyCount))
         {
-            if (property.Type == DeviceQuery.GuidType && property.Size == sizeof(Guid) && property.Id.Key.Equals(Container))
+            if (property.Type == DeviceQuery.GuidType && property.Size == sizeof(Guid) && property.Id.Key.Equals(PropertyKey.Container))
             {
                 container = *(Guid*)property.Value;
             }

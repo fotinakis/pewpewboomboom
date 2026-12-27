@@ -4,18 +4,8 @@ namespace PewPewBoomBoom.Core;
 public static class ChannelViewEditor
 {
     /// <summary>Moves a device in front of another, or to the end when <paramref name="beforeId"/> is null.</summary>
-    public static ChannelView MoveDevice(ChannelView view, string deviceId, string? beforeId)
-    {
-        if (deviceId == beforeId || view.Devices.FirstOrDefault(d => d.Id == deviceId) is not { } device)
-        {
-            return view;
-        }
-
-        var devices = view.Devices.Where(d => d.Id != deviceId).ToList();
-        var index = devices.FindIndex(d => d.Id == beforeId);
-        devices.Insert(index < 0 ? devices.Count : index, device);
-        return view with { Devices = devices };
-    }
+    public static ChannelView MoveDevice(ChannelView view, string deviceId, string? beforeId) =>
+        view with { Devices = ListOrder.Move(view.Devices, d => d.Id, deviceId, beforeId) };
 
     /// <summary>A device that is enabled or disabled goes last.</summary>
     public static ChannelView SetDeviceEnabled(ChannelView view, string deviceId, bool enabled) =>

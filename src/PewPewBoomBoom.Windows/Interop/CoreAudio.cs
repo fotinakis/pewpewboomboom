@@ -144,6 +144,9 @@ internal interface IPolicyConfig
 [StructLayout(LayoutKind.Sequential)]
 internal readonly struct PropertyKey(string formatId, int propertyId)
 {
+    /// <summary>Which physical product a device is part of.</summary>
+    public static readonly PropertyKey Container = new("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C", 2);
+
     public readonly Guid FormatId = new(formatId);
     public readonly int PropertyId = propertyId;
 }

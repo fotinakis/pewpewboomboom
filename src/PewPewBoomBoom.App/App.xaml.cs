@@ -88,11 +88,20 @@ public partial class App : Application
         });
         _host.Start();
 
+        OpenWindow(_window, options);
+
+        // Once Windows has nothing left to do, the window and the tray icon are there.
+        Dispatcher.BeginInvoke(() => _ = ProveStartAsync(options), DispatcherPriority.ApplicationIdle);
+        _ = Task.Run(() => updates.RunAsync(Task.Delay, _closing.Token));
+    }
+
+    private static void OpenWindow(MainWindow window, LaunchOptions options)
+    {
         switch (options.WindowFor(WindowPlacement.Front, WindowPlacement.IsFullScreenInUse))
         {
             case WindowStart.Open:
-                ShowWindow();
-                var handle = new WindowInteropHelper(_window).Handle;
+                window.ShowInFront();
+                var handle = new WindowInteropHelper(window).Handle;
                 if (options.FrontAfter is not null && WindowPlacement.Front != handle)
                 {
                     WindowPlacement.Raise(handle);
@@ -100,16 +109,12 @@ public partial class App : Application
 
                 break;
             case WindowStart.Behind:
-                _window.ShowBehind();
+                window.ShowBehind();
                 break;
             case WindowStart.Minimized:
-                _window.ShowMinimized();
+                window.ShowMinimized();
                 break;
         }
-
-        // Once Windows has nothing left to do, the window and the tray icon are there.
-        Dispatcher.BeginInvoke(() => _ = ProveStartAsync(options), DispatcherPriority.ApplicationIdle);
-        _ = Task.Run(() => updates.RunAsync(Task.Delay, _closing.Token));
     }
 
     protected override void OnExit(ExitEventArgs e)

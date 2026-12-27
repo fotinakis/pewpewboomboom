@@ -21,9 +21,10 @@ public sealed class MixerEngine
         Settings = settings;
         _extras = [.. extras ?? []];
         _companions = _extras.SelectMany(e => e.CompanionProcesses).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        _limiter = new CorrectionLimiter(time ?? TimeProvider.System);
-        _stuckApps = new StuckAppDetector(time ?? TimeProvider.System);
-        _glide = new DialGlide(time ?? TimeProvider.System);
+        time ??= TimeProvider.System;
+        _limiter = new CorrectionLimiter(time);
+        _stuckApps = new StuckAppDetector(time);
+        _glide = new DialGlide(time);
     }
 
     public MixerSettings Settings { get; private set; }
@@ -45,7 +46,7 @@ public sealed class MixerEngine
     {
         _last = null;
         var snapshot = _audio.Capture();
-        List<DeviceExtraState> extras = [.. _extras.SelectMany(e => e.States)];
+        var extras = ReadExtras();
         var managed = AppSessions.Managed(snapshot, _companions);
 
         Settings = DeviceCatalog.Sync(Settings, snapshot);
@@ -79,7 +80,7 @@ public sealed class MixerEngine
     /// <returns>Null when more than the dial changed, so a <see cref="Reconcile"/> is needed.</returns>
     public MixerView? FollowDial()
     {
-        List<DeviceExtraState> extras = [.. _extras.SelectMany(e => e.States)];
+        var extras = ReadExtras();
         if (_last is not { } last
             || !ReferenceEquals(last.Settings, Settings)
             || !extras.Select(WithoutDial).SequenceEqual(last.Extras.Select(WithoutDial)))
@@ -98,6 +99,8 @@ public sealed class MixerEngine
         _last = last with { Extras = extras, Sessions = AfterLevels(last.Sessions, levels), View = view };
         return view;
     }
+
+    private List<DeviceExtraState> ReadExtras() => [.. _extras.SelectMany(e => e.States)];
 
     private static DeviceExtraState WithoutDial(DeviceExtraState state) => state with { Dial = null };
 

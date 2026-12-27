@@ -16,7 +16,6 @@ public sealed class WindowsAudioSystem : IAudioSystem
     private static readonly PropertyKey Description = new("A45C254E-DF1C-4EFD-8020-67D146A850E0", 2);
     private static readonly PropertyKey Enumerator = new("A45C254E-DF1C-4EFD-8020-67D146A850E0", 24);
     private static readonly PropertyKey FormFactor = new("1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E", 0);
-    private static readonly PropertyKey Container = new("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C", 2);
 
     /// <summary>Windows gives this id to everything built into the PC, so it doesn't identify a product.</summary>
     private static readonly Guid ComputerContainer = new("00000000-0000-0000-FFFF-FFFFFFFFFFFF");
@@ -115,17 +114,7 @@ public sealed class WindowsAudioSystem : IAudioSystem
     {
         if (_endpoints.TryGetValue(deviceId, out var endpoint))
         {
-            // Muting first and unmuting last means no moment is louder than intended.
-            if (muted)
-            {
-                _ = endpoint.Volume.SetMute(1, ChangeContext);
-            }
-
-            _ = endpoint.Volume.SetMasterVolumeLevelScalar(volume, ChangeContext);
-            if (!muted)
-            {
-                _ = endpoint.Volume.SetMute(0, ChangeContext);
-            }
+            SetLevel(muted, mute => endpoint.Volume.SetMute(mute, ChangeContext), () => endpoint.Volume.SetMasterVolumeLevelScalar(volume, ChangeContext));
         }
     }
 
@@ -133,17 +122,7 @@ public sealed class WindowsAudioSystem : IAudioSystem
     {
         if (_sessionVolumes.TryGetValue(sessionInstanceId, out var session))
         {
-            // Errors mean the app has just closed.
-            if (muted)
-            {
-                _ = session.SetMute(1, ChangeContext);
-            }
-
-            _ = session.SetMasterVolume(volume, ChangeContext);
-            if (!muted)
-            {
-                _ = session.SetMute(0, ChangeContext);
-            }
+            SetLevel(muted, mute => session.SetMute(mute, ChangeContext), () => session.SetMasterVolume(volume, ChangeContext));
         }
     }
 
@@ -161,6 +140,24 @@ public sealed class WindowsAudioSystem : IAudioSystem
         _endpoints.Clear();
         _policy?.Dispose();
         Marshal.ReleaseComObject(_enumerator);
+    }
+
+    /// <summary>
+    /// Mutes first and unmutes last, so no moment is louder than intended. Errors mean that the device or app has just
+    /// gone.
+    /// </summary>
+    private static void SetLevel(bool muted, Func<int, int> setMute, Func<int> setVolume)
+    {
+        if (muted)
+        {
+            _ = setMute(1);
+        }
+
+        _ = setVolume();
+        if (!muted)
+        {
+            _ = setMute(0);
+        }
     }
 
     private string?[] Defaults(DeviceFlow flow)
@@ -253,7 +250,7 @@ public sealed class WindowsAudioSystem : IAudioSystem
             }
 
             var fullName = ReadString(store, FriendlyName) ?? id;
-            var container = ReadGuid(store, Container);
+            var container = ReadGuid(store, PropertyKey.Container);
             var description = new AudioDevice(
                 id,
                 ReadString(store, Description) ?? fullName,
