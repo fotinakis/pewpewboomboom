@@ -432,13 +432,25 @@ public class MainWindowTests
     public void An_update_can_find_the_window() => WithWindow((window, _) => Assert.Equal(MainWindow.FixedTitle, window.Title));
 
     [Fact]
-    public void Can_open_on_the_taskbar_only() => WithWindow((window, _) =>
+    public void Can_open_on_the_taskbar_only() => Sta.Run(() =>
     {
-        window.Hide();
-        window.ShowMinimized();
-        Sta.Settle();
-        Assert.Equal(WindowState.Minimized, window.WindowState);
-        Assert.False(window.IsActive);
+        var other = new Window { ShowInTaskbar = false, Width = 200, Height = 100 };
+        other.Show();
+        other.Activate();
+        var window = new MainWindow(new Rig().Main) { ShowInTaskbar = false };
+        try
+        {
+            window.ShowMinimized();
+            Sta.Settle();
+            Assert.Equal(WindowState.Minimized, window.WindowState);
+            Assert.False(window.IsActive);
+            Assert.True(other.IsActive);
+        }
+        finally
+        {
+            window.Hide();
+            other.Close();
+        }
     });
 
     [Fact]

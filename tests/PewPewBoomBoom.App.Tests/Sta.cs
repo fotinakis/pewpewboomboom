@@ -19,20 +19,30 @@ internal static class Sta
 
     private static readonly Lazy<Dispatcher> Ui = new(Start);
 
+    private static readonly Lock Turn = new();
+
+    /// <summary>
+    /// Runs one test at a time. While a test waits for its window, another one could run in the middle of it, and Windows
+    /// would hand the keyboard from one test's window to the other's.
+    /// </summary>
     public static void Run(Action test)
     {
         ExceptionDispatchInfo? error = null;
-        Ui.Value.Invoke(() =>
+        lock (Turn)
         {
-            try
+            Ui.Value.Invoke(() =>
             {
-                test();
-            }
-            catch (Exception exception)
-            {
-                error = ExceptionDispatchInfo.Capture(exception);
-            }
-        });
+                try
+                {
+                    test();
+                }
+                catch (Exception exception)
+                {
+                    error = ExceptionDispatchInfo.Capture(exception);
+                }
+            });
+        }
+
         error?.Throw();
     }
 
