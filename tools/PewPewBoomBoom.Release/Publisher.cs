@@ -117,7 +117,8 @@ public sealed class Publisher(ReleaseSettings settings, ICommandRunner commands,
     private void RequireNewer(Version next)
     {
         var json = commands.Read("gh", "release", "list", "--repo", settings.Repository, "--limit", "100", "--json", "tagName");
-        foreach (var release in JsonDocument.Parse(json).RootElement.EnumerateArray())
+        using var document = JsonDocument.Parse(json);
+        foreach (var release in document.RootElement.EnumerateArray())
         {
             var tag = release.GetProperty("tagName").GetString()!;
             if (ReleaseManifest.TryParseVersion(tag.TrimStart('v'), out var existing) && existing >= next)

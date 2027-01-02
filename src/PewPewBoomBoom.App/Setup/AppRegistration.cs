@@ -28,10 +28,16 @@ public sealed class AppRegistration(string id, string app, string? startMenu = n
         if (addShortcut)
         {
             var link = (IShellLinkW)(object)new ShellLink();
-            link.SetPath(app);
-            link.SetWorkingDirectory(Environment.SystemDirectory);
-            ((IPersistFile)link).Save(_shortcut, true);
-            Marshal.FinalReleaseComObject(link);
+            try
+            {
+                link.SetPath(app);
+                link.SetWorkingDirectory(Environment.SystemDirectory);
+                ((IPersistFile)link).Save(_shortcut, true);
+            }
+            finally
+            {
+                Marshal.FinalReleaseComObject(link);
+            }
         }
     }
 

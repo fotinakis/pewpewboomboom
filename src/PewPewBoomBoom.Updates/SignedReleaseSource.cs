@@ -10,12 +10,17 @@ namespace PewPewBoomBoom.Updates;
 /// </summary>
 /// <param name="releases">The releases page, such as https://github.com/owner/repo/releases.</param>
 /// <param name="stallTimeout">How long a download may go without receiving anything.</param>
-public sealed class SignedReleaseSource(HttpClient http, Uri releases, string appId, ECDsa publicKey, TimeSpan? stallTimeout = null)
+/// <param name="totalTimeout">How long a download may take in total.</param>
+public sealed class SignedReleaseSource(HttpClient http, Uri releases, string appId, ECDsa publicKey, TimeSpan? stallTimeout = null, TimeSpan? totalTimeout = null)
 {
     private const int MaximumManifestLength = 64 * 1024;
 
-    private readonly string _root = releases.AbsoluteUri.TrimEnd('/');
+    private readonly string _root = releases.Scheme == Uri.UriSchemeHttps
+        ? releases.AbsoluteUri.TrimEnd('/')
+        : throw new ArgumentException("Releases URL must use HTTPS.", nameof(releases));
+
     private readonly TimeSpan _stallTimeout = stallTimeout ?? TimeSpan.FromSeconds(60);
+    private readonly TimeSpan _totalTimeout = totalTimeout ?? TimeSpan.FromMinutes(15);
 
     public async Task<ReleaseManifest> GetLatestAsync(CancellationToken cancel = default)
     {
@@ -45,40 +50,55 @@ public sealed class SignedReleaseSource(HttpClient http, Uri releases, string ap
         }
         catch
         {
-            File.Delete(file);
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                // Preserve the original failure.
+            }
+
             throw;
         }
     }
 
     private async Task<long> CopyAsync(string url, Stream output, long maximum, Action<long> received, CancellationToken cancel, IncrementalHash? hash = null)
     {
-        using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        using var total = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        total.CancelAfter(_totalTimeout);
+        using var stall = CancellationTokenSource.CreateLinkedTokenSource(total.Token);
         try
         {
             stall.CancelAfter(_stallTimeout);
             using var response = await http.GetAsync(new Uri(url), HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
+            if (response.RequestMessage?.RequestUri is { } finalUri && finalUri.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new UntrustedReleaseException("The download redirected to an insecure address.");
+            }
+
             response.EnsureSuccessStatusCode();
             var input = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
             await using (input.ConfigureAwait(false))
             {
                 var buffer = new byte[128 * 1024];
-                long total = 0;
+                long receivedTotal = 0;
                 int count;
                 while ((count = await input.ReadAsync(buffer, stall.Token).ConfigureAwait(false)) > 0)
                 {
                     stall.CancelAfter(_stallTimeout);
-                    total += count;
-                    if (total > maximum)
+                    receivedTotal += count;
+                    if (receivedTotal > maximum)
                     {
                         throw new UntrustedReleaseException("The download is larger than it should be.");
                     }
 
                     hash?.AppendData(buffer, 0, count);
                     await output.WriteAsync(buffer.AsMemory(0, count), cancel).ConfigureAwait(false);
-                    received(total);
+                    received(receivedTotal);
                 }
 
-                return total;
+                return receivedTotal;
             }
         }
         catch (OperationCanceledException exception) when (!cancel.IsCancellationRequested)

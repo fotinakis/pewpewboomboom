@@ -26,6 +26,7 @@ public sealed class MixerHost : IDisposable
     private readonly Thread _thread;
     private int _wakePending;
     private int _audioChanged;
+    private int _disposed;
     private MixerView? _last;
 
     /// <param name="createAudio">Called on the mixer's thread, which then owns the result.</param>
@@ -49,13 +50,20 @@ public sealed class MixerHost : IDisposable
 
     public void Dispose()
     {
-        if (!_work.IsAddingCompleted)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
-            _work.CompleteAdding();
-            if (_thread.IsAlive)
-            {
-                _thread.Join(TimeSpan.FromSeconds(5));
-            }
+            return;
+        }
+
+        _work.CompleteAdding();
+        if (_thread.IsAlive)
+        {
+            _thread.Join(TimeSpan.FromSeconds(5));
+        }
+
+        if (!_thread.IsAlive)
+        {
+            _work.Dispose();
         }
     }
 
@@ -75,11 +83,16 @@ public sealed class MixerHost : IDisposable
 
     private void Add(Action<MixerEngine>? work)
     {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
         try
         {
             _work.Add(work);
         }
-        catch (InvalidOperationException)
+        catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
         {
             // Shutting down.
         }
@@ -196,7 +209,15 @@ public sealed class MixerHost : IDisposable
                     }
                     else
                     {
-                        action(engine);
+                        try
+                        {
+                            action(engine);
+                        }
+                        catch (Exception exception) when (exception is not OutOfMemoryException)
+                        {
+                            Failed?.Invoke(exception);
+                        }
+
                         onlyDialMoved = false;
                     }
                 }

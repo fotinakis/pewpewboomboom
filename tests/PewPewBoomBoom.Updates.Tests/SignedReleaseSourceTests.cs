@@ -1,3 +1,5 @@
+using System.Net;
+using System.Security.Cryptography;
 using PewPewBoomBoom.Core.Updates;
 
 namespace PewPewBoomBoom.Updates.Tests;
@@ -26,6 +28,34 @@ public sealed class SignedReleaseSourceTests : IDisposable
         await _site.Source.DownloadAsync(latest, Target, progress.Add);
         Assert.Equal(Package, await File.ReadAllBytesAsync(Target));
         Assert.Equal(100, progress[^1]);
+    }
+
+    [Fact]
+    public void Rejects_a_non_https_releases_url()
+    {
+        using var http = new HttpClient();
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        Assert.Throws<ArgumentException>(() => new SignedReleaseSource(http, new Uri("http://example.test/releases"), "App", key));
+    }
+
+    [Fact]
+    public async Task Refuses_a_redirect_to_http()
+    {
+        using var handler = new RedirectToHttpHandler();
+        using var http = new HttpClient(handler);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var source = new SignedReleaseSource(http, new Uri("https://example.test/releases"), "App", key);
+        await Assert.ThrowsAsync<UntrustedReleaseException>(() => source.GetLatestAsync());
+    }
+
+    [Fact]
+    public async Task A_slow_drip_download_hits_the_total_timeout()
+    {
+        using var handler = new DripHandler();
+        using var http = new HttpClient(handler);
+        var source = new SignedReleaseSource(http, new Uri(ReleaseSite.Root), "App", _site.Key, stallTimeout: TimeSpan.FromSeconds(5), totalTimeout: TimeSpan.FromMilliseconds(200));
+        await Assert.ThrowsAsync<TimeoutException>(() => source.DownloadAsync(_site.Manifest, Target, _ => { }));
+        Assert.False(File.Exists(Target));
     }
 
     [Fact]
@@ -79,5 +109,54 @@ public sealed class SignedReleaseSourceTests : IDisposable
     {
         await Assert.ThrowsAsync<T>(() => _site.Source.DownloadAsync(_site.Manifest, Target, _ => { }));
         Assert.False(File.Exists(Target));
+    }
+
+    private sealed class RedirectToHttpHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                RequestMessage = new HttpRequestMessage(HttpMethod.Get, "http://insecure.example.test/release.json"),
+                Content = new StringContent("{}"),
+            });
+    }
+
+    private sealed class DripHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new DripStream()),
+            });
+    }
+
+    private sealed class DripStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(30, cancellationToken);
+            buffer.Span[0] = 1;
+            return 1;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush() => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

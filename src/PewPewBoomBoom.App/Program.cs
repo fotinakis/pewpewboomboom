@@ -7,6 +7,7 @@ public static class Program
     [STAThread]
     public static int Main(string[] arguments)
     {
+        NativeDllSearch.Harden();
         if (SetupProgram.ForThisApp().Run(arguments) is { } exitCode)
         {
             return exitCode;

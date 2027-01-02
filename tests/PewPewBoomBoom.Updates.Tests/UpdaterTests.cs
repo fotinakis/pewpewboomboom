@@ -82,6 +82,7 @@ public sealed class UpdaterTests : IDisposable, IUpdateStarter
         File.WriteAllBytes(Download, changed);
         _started = _ => Assert.Fail("Started");
         await Assert.ThrowsAsync<UntrustedReleaseException>(() => updater.HandOverAsync(default));
+        Assert.False(File.Exists(Download));
     }
 
     [Fact]

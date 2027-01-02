@@ -11,7 +11,17 @@ public partial class ChannelControl : UserControl
 {
     private (FrameworkElement Item, Point At, Action? Click)? _press;
 
-    public ChannelControl() => InitializeComponent();
+    public ChannelControl()
+    {
+        InitializeComponent();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible && DeviceButton.IsChecked == true)
+            {
+                DeviceButton.IsChecked = false;
+            }
+        };
+    }
 
     private ChannelViewModel? Channel => DataContext as ChannelViewModel;
 
@@ -96,8 +106,10 @@ public partial class ChannelControl : UserControl
     {
         var item = (FrameworkElement)sender;
         _press = (item, e.GetPosition(item), click);
-        Cursor = HandCursors.Closed;
-        CaptureMouse();
+        if (CaptureMouse())
+        {
+            Cursor = HandCursors.Closed;
+        }
     }
 
     protected override void OnMouseMove(MouseEventArgs e)

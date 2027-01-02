@@ -118,8 +118,7 @@ public sealed class SetupRunner(IInstallFolder folder, ISetupHost host, Version 
             return StartOld();
         }
 
-        folder.DropPrevious();
-
+        // The newly started version drops the previous copy only after it proves itself.
         // The app works even when this fails. Installing again repairs its entries.
         Try(() => host.Register(version, addShortcut));
         return SetupResult.Done;

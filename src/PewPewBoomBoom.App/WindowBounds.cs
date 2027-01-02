@@ -27,7 +27,11 @@ public static class WindowBounds
         var screens = new List<ScreenArea>();
         _ = EnumDisplayMonitors(0, 0, (monitor, _, _, _) =>
         {
-            screens.Add(Area(monitor, out _));
+            if (TryArea(monitor, out var screen, out _))
+            {
+                screens.Add(screen);
+            }
+
             return true;
         }, 0);
         return screens;
@@ -50,7 +54,11 @@ public static class WindowBounds
 
         // The spot to return to can be on another screen. What counts is the one the window fills.
         const uint Nearest = 2;
-        var screen = Area(MonitorFromWindow(window, Nearest), out var whole);
+        if (!TryArea(MonitorFromWindow(window, Nearest), out var screen, out var whole))
+        {
+            return null;
+        }
+
         return WindowFitter.Fit(Place(placement.Normal, screen.X - whole.Left, screen.Y - whole.Top, Screens(), true), [screen]);
     }
 
@@ -88,6 +96,12 @@ public static class WindowBounds
     public static void MaximizeInPlace(Window window)
     {
         var source = HwndSource.FromHwnd(new WindowInteropHelper(window).Handle);
+        if (source is null)
+        {
+            window.WindowState = WindowState.Maximized;
+            return;
+        }
+
         HookCallback refuse = RefuseActivation;
         var hook = SetWindowsHookExW(ActivationHook, refuse, 0, GetCurrentThreadId());
         source.AddHook(StayInPlace);
@@ -98,7 +112,11 @@ public static class WindowBounds
         finally
         {
             source.RemoveHook(StayInPlace);
-            _ = UnhookWindowsHookEx(hook);
+            if (hook != 0)
+            {
+                _ = UnhookWindowsHookEx(hook);
+            }
+
             GC.KeepAlive(refuse);
         }
     }
@@ -129,14 +147,21 @@ public static class WindowBounds
         return place with { Scale = WindowFitter.ScreenOf(place, screens)?.Scale ?? 1 };
     }
 
-    private static ScreenArea Area(nint monitor, out Rectangle whole)
+    private static bool TryArea(nint monitor, out ScreenArea screen, out Rectangle whole)
     {
         const double NormalDpi = 96;
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-        _ = GetMonitorInfoW(monitor, ref info);
+        if (monitor == 0 || !GetMonitorInfoW(monitor, ref info))
+        {
+            screen = default!;
+            whole = default;
+            return false;
+        }
+
         var scale = GetDpiForMonitor(monitor, 0, out var dpi, out _) == 0 ? dpi / NormalDpi : 1;
         whole = info.Whole;
-        return new ScreenArea(info.Work.Left, info.Work.Top, info.Work.Right - info.Work.Left, info.Work.Bottom - info.Work.Top, scale);
+        screen = new ScreenArea(info.Work.Left, info.Work.Top, info.Work.Right - info.Work.Left, info.Work.Bottom - info.Work.Top, scale);
+        return true;
     }
 
     [DllImport("user32.dll")]

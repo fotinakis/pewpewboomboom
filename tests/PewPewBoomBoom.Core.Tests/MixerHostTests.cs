@@ -120,6 +120,26 @@ public sealed class MixerHostTests : IDisposable
     }
 
     [Fact]
+    public void A_throwing_action_is_reported_without_reopening_audio()
+    {
+        var opened = 0;
+        using var host = new MixerHost(() =>
+        {
+            opened++;
+            return _audio;
+        }, _store, []);
+        host.ViewChanged += _views.Add;
+        host.Failed += _errors.Add;
+        host.Start();
+        Next();
+        host.Post(_ => throw new InvalidOperationException("bad action"));
+        Assert.True(_errors.TryTake(out _, TimeSpan.FromSeconds(5)));
+        host.Post(_ => _audio.AddDevice("b"));
+        Assert.Equal(2, Next().Channels[0].Devices.Count);
+        Assert.Equal(1, opened);
+    }
+
+    [Fact]
     public void Opens_audio_again_when_it_is_missing_or_keeps_failing()
     {
         var opened = 0;

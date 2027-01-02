@@ -41,7 +41,17 @@ public class SignaledProcessTests
     }
 
     [Fact]
-    public void Confirming_nothing_is_harmless() => SignaledProcess.Confirm("PewPewBoomBoom-no-such-event");
+    public void Confirming_nothing_is_harmless() => SignaledProcess.Confirm($"Local\\PewPewBoomBoom-{Guid.NewGuid():N}");
+
+    [Fact]
+    public void Confirming_an_event_outside_the_app_prefix_is_ignored()
+    {
+        var other = $@"Local\OtherApp-{Guid.NewGuid():N}";
+        using var handle = new EventWaitHandle(false, EventResetMode.ManualReset, other);
+        SignaledProcess.Confirm(other);
+        SignaledProcess.Confirm(@"Local\PewPewBoomBoom-not-hex");
+        Assert.False(handle.WaitOne(0));
+    }
 }
 
 public class UpdateStarterTests

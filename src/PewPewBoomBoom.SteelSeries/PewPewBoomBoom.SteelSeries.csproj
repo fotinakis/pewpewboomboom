@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="PewPewBoomBoom.SteelSeries.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\PewPewBoomBoom.Core\PewPewBoomBoom.Core.csproj" />
   </ItemGroup>
 

@@ -28,6 +28,9 @@ public sealed class JsonWindowPlaceStoreTests : IDisposable
     [InlineData("{}", 0)]
     [InlineData("""{"x":1,"y":1,"width":-5,"height":100,"scale":1}""", 0)]
     [InlineData("""{"x":1,"y":1,"width":500,"height":100,"scale":0}""", 0)]
+    [InlineData("""{"x":1,"y":1,"width":500,"height":100,"scale":100}""", 0)]
+    [InlineData("""{"x":1,"y":1,"width":500,"height":100,"scale":0.01}""", 0)]
+    [InlineData("""{"x":1,"y":1,"width":50000,"height":100,"scale":1}""", 0)]
     public void A_damaged_file_counts_as_no_place(string content, int problems)
     {
         Directory.CreateDirectory(_folder);

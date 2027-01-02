@@ -30,7 +30,7 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
             return null;
         }
 
-        if (ContainerOf(status.Instance) is { } container && Open(interfaces, Announcements) is { } announcements)
+        if (ContainerOf(status.Instance) is { } container && Open(interfaces, Announcements, container) is { } announcements)
         {
             return new HidPort(status.Handle, announcements.Handle, container);
         }
@@ -39,13 +39,14 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
         return null;
     }
 
-    private static (SafeFileHandle Handle, uint Instance)? Open(List<(string Path, uint Instance)> interfaces, HidInterface wanted)
+    private static (SafeFileHandle Handle, uint Instance)? Open(List<(string Path, uint Instance)> interfaces, HidInterface wanted, Guid? container = null)
     {
         foreach (var (path, instance) in interfaces)
         {
             if (!path.Contains(wanted.Name, StringComparison.OrdinalIgnoreCase)
                 || !path.Contains($"vid_{VendorId:x4}", StringComparison.OrdinalIgnoreCase)
-                || !ProductIds.Any(id => path.Contains($"pid_{id:x4}", StringComparison.OrdinalIgnoreCase)))
+                || !ProductIds.Any(id => path.Contains($"pid_{id:x4}", StringComparison.OrdinalIgnoreCase))
+                || (container is { } required && ContainerOf(instance) != required))
             {
                 continue;
             }
@@ -83,14 +84,18 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
 
     private static Guid? ContainerOf(uint instance)
     {
+        const uint DevPropTypeGuid = 0x0D;
         var key = new DevicePropertyKey { FormatId = new Guid("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C"), PropertyId = 2 };
         var size = 16;
-        return CM_Get_DevNode_Property(instance, key, out _, out var container, ref size, 0) == 0 ? container : null;
+        return CM_Get_DevNode_Property(instance, key, out var type, out var container, ref size, 0) == 0 && type == DevPropTypeGuid && size == 16
+            ? container
+            : null;
     }
 
     private static List<(string Path, uint Instance)> Interfaces()
     {
         const int PresentInterfaces = 0x12;
+        var headerSize = IntPtr.Size == 8 ? 8 : 6;
         HidD_GetHidGuid(out var hid);
         var result = new List<(string, uint)>();
         var set = SetupDiGetClassDevs(hid, 0, 0, PresentInterfaces);
@@ -105,7 +110,7 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
             for (var i = 0; SetupDiEnumDeviceInterfaces(set, 0, hid, i, ref item); i++)
             {
                 SetupDiGetDeviceInterfaceDetail(set, item, 0, 0, out var length, 0);
-                if (length <= sizeof(int))
+                if (length <= headerSize)
                 {
                     continue; // Unplugged while the list is being read.
                 }
@@ -114,7 +119,7 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
                 try
                 {
                     // cbSize of SP_DEVICE_INTERFACE_DETAIL_DATA_W; the path follows it.
-                    Marshal.WriteInt32(detail, IntPtr.Size == 8 ? 8 : 6);
+                    Marshal.WriteInt32(detail, headerSize);
                     var device = new DeviceInfo { Size = Marshal.SizeOf<DeviceInfo>() };
                     if (SetupDiGetDeviceInterfaceDetail(set, item, detail, length, out _, ref device)
                         && Marshal.PtrToStringUni(detail + 4) is { } path)
@@ -138,18 +143,29 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
 
     private sealed record HidInterface(string Name, ushort UsagePage, uint Access);
 
-    private sealed class HidPort : IHeadsetPort
+    internal sealed class HidPort : IHeadsetPort
     {
-        private readonly Channel<byte[]> _reports = Channel.CreateUnbounded<byte[]>();
-        private readonly CancellationTokenSource _stop = new();
-        private readonly FileStream _status;
-        private readonly FileStream _announcements;
-
-        public HidPort(SafeFileHandle status, SafeFileHandle announcements, Guid containerId)
+        private const int ReportQueueCapacity = 64;
+        private readonly Channel<byte[]> _reports = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(ReportQueueCapacity)
         {
-            // No buffering: one read or write is exactly one report.
-            _status = new FileStream(status, FileAccess.ReadWrite, bufferSize: 0, isAsync: true);
-            _announcements = new FileStream(announcements, FileAccess.Read, bufferSize: 0, isAsync: true);
+            FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = true,
+        });
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Stream _status;
+        private readonly Stream _announcements;
+        private int _disposed;
+
+        // No buffering: one read or write is exactly one report.
+        public HidPort(SafeFileHandle status, SafeFileHandle announcements, Guid containerId)
+            : this(new FileStream(status, FileAccess.ReadWrite, bufferSize: 0, isAsync: true), new FileStream(announcements, FileAccess.Read, bufferSize: 0, isAsync: true), containerId)
+        {
+        }
+
+        internal HidPort(Stream status, Stream announcements, Guid containerId)
+        {
+            _status = status;
+            _announcements = announcements;
             ContainerId = containerId;
             _ = CollectAsync(_status);
             _ = CollectAsync(_announcements);
@@ -163,12 +179,18 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
 
         public void Dispose()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            {
+                return;
+            }
+
             _stop.Cancel();
             _status.Dispose();
             _announcements.Dispose();
+            _stop.Dispose();
         }
 
-        private async Task CollectAsync(FileStream stream)
+        private async Task CollectAsync(Stream stream)
         {
             try
             {
@@ -176,6 +198,12 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
                 {
                     var buffer = new byte[Nova5Protocol.ReportLength];
                     var length = await stream.ReadAsync(buffer, _stop.Token).ConfigureAwait(false);
+                    if (length == 0)
+                    {
+                        _reports.Writer.TryComplete();
+                        return;
+                    }
+
                     _reports.Writer.TryWrite(buffer[..length]);
                 }
             }

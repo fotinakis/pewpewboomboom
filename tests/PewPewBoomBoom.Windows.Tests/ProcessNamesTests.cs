@@ -32,6 +32,10 @@ public class ProcessNamesTests
         var names = new ProcessNames();
         Assert.Null(names.Get(0).Key);
         Assert.Null(names.Get(-5).Key);
+        Assert.Null(names.Get(int.MaxValue).Key);
+        var current = names.Get(Environment.ProcessId);
+        Assert.NotNull(current.Key);
+        Assert.Equal(current, names.Get(Environment.ProcessId));
         names.KeepOnly([]);
         Assert.Null(names.Get(0).Key);
     }

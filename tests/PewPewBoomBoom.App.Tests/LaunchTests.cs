@@ -66,6 +66,16 @@ public class LaunchOptionsTests
 
     [Fact]
     public void Ignores_a_missing_path() => Assert.EndsWith("settings.json", LaunchOptions.Parse(["--settings"]).SettingsPath, StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("bad\0path.json")]
+    public void Ignores_a_malformed_settings_path(string badPath)
+    {
+        Assert.EndsWith("settings.json", LaunchOptions.Parse(["--settings", badPath]).SettingsPath, StringComparison.Ordinal);
+        Assert.Equal(["--settings", badPath], LaunchOptions.WithFullPaths(["--settings", badPath]));
+    }
 }
 
 public class StartupRegistrationTests
@@ -211,6 +221,18 @@ public class DllLoadingTests
         Assert.Equal(5, parts.Count);
         Assert.All(parts, part => Assert.Equal(DllImportSearchPath.System32, part.GetCustomAttribute<DefaultDllImportSearchPathsAttribute>()?.Paths));
     }
+
+    [Fact]
+    public void Trusted_native_directories_exclude_the_executable_folder()
+    {
+        var exeDir = @"C:\Users\Test\Downloads";
+        var runtimeDir = @"C:\Program Files\dotnet\shared\Microsoft.NETCore.App\10.0.0";
+        var search = $"{exeDir.ToUpperInvariant()}\\;{runtimeDir};{runtimeDir}\\;;bad\0dir";
+        var trusted = NativeDllSearch.TrustedNativeDirectories(search, Path.Combine(exeDir, "PewPewBoomBoom-Setup.exe"));
+        Assert.Equal([runtimeDir], trusted);
+        Assert.Empty(NativeDllSearch.TrustedNativeDirectories(null, null));
+        NativeDllSearch.Harden();
+    }
 }
 
 public class DragMathTests
@@ -258,6 +280,11 @@ public class TrayIconTests
         using var icon = new TrayIcon(() => { }, () => { });
         icon.ShowBatteries(several);
         icon.ShowBatteries([]);
+
+        var many = Enumerable.Range(0, 40).Select(i => new BatteryView($"Device {i}", i % 100)).ToList();
+        var clamped = TrayIcon.TextFor(many);
+        Assert.True(clamped.Length <= 127);
+        icon.ShowBatteries(many);
     });
 }
 

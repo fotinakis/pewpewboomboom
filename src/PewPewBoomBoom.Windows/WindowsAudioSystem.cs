@@ -47,34 +47,51 @@ public sealed class WindowsAudioSystem : IAudioSystem
         foreach (var flow in Enum.GetValues<DeviceFlow>())
         {
             Marshal.ThrowExceptionForHR(_enumerator.EnumAudioEndpoints((int)flow, Active, out var collection));
-            Marshal.ThrowExceptionForHR(collection.GetCount(out var count));
-            for (var i = 0; i < count; i++)
+            try
             {
-                // A device can disappear while the list is being read.
-                if (collection.Item(i, out var device) < 0 || device.GetId(out var id) < 0)
+                Marshal.ThrowExceptionForHR(collection.GetCount(out var count));
+                for (var i = 0; i < count; i++)
                 {
-                    continue;
-                }
-
-                if (!_endpoints.TryGetValue(id, out var endpoint))
-                {
-                    if (Endpoint.TryOpen(id, flow, device, _notifications) is not { } opened)
+                    // A device can disappear while the list is being read.
+                    if (collection.Item(i, out var device) < 0)
                     {
                         continue;
                     }
 
-                    _endpoints[id] = endpoint = opened;
-                }
+                    try
+                    {
+                        if (device.GetId(out var id) < 0)
+                        {
+                            continue;
+                        }
 
-                if (endpoint.Read() is { } current)
-                {
-                    active.Add(id);
-                    devices.Add(current);
-                    ReadSessions(endpoint, sessions);
+                        if (!_endpoints.TryGetValue(id, out var endpoint))
+                        {
+                            if (Endpoint.TryOpen(id, flow, device, _notifications) is not { } opened)
+                            {
+                                continue;
+                            }
+
+                            _endpoints[id] = endpoint = opened;
+                        }
+
+                        if (endpoint.Read() is { } current)
+                        {
+                            active.Add(id);
+                            devices.Add(current);
+                            ReadSessions(endpoint, sessions);
+                        }
+                    }
+                    finally
+                    {
+                        Marshal.ReleaseComObject(device);
+                    }
                 }
             }
-
-            Marshal.ReleaseComObject(collection);
+            finally
+            {
+                Marshal.ReleaseComObject(collection);
+            }
         }
 
         foreach (var gone in _endpoints.Keys.Where(id => !active.Contains(id)).ToList())
@@ -183,34 +200,39 @@ public sealed class WindowsAudioSystem : IAudioSystem
             return;
         }
 
-        _ = enumerator.GetCount(out var count);
-        for (var i = 0; i < count; i++)
+        try
         {
-            if (enumerator.GetSession(i, out var session) < 0)
+            _ = enumerator.GetCount(out var count);
+            for (var i = 0; i < count; i++)
             {
-                continue;
-            }
+                if (enumerator.GetSession(i, out var session) < 0)
+                {
+                    continue;
+                }
 
-            var control = (IAudioSessionControl2)session;
-            var volume = (ISimpleAudioVolume)session;
-            if (control.GetState(out var state) < 0 || state == SessionExpired
-                || control.GetSessionInstanceIdentifier(out var id) < 0
-                || volume.GetMasterVolume(out var level) < 0
-                || volume.GetMute(out var muted) < 0
-                || !_sessionVolumes.TryAdd(id, volume))
-            {
-                Marshal.ReleaseComObject(session);
-                continue;
-            }
+                if (session is not IAudioSessionControl2 control
+                    || session is not ISimpleAudioVolume volume
+                    || control.GetState(out var state) < 0 || state == SessionExpired
+                    || control.GetSessionInstanceIdentifier(out var id) < 0
+                    || volume.GetMasterVolume(out var level) < 0
+                    || volume.GetMute(out var muted) < 0
+                    || !_sessionVolumes.TryAdd(id, volume))
+                {
+                    Marshal.ReleaseComObject(session);
+                    continue;
+                }
 
-            // GetProcessId returns a success code other than S_OK for sessions shared by several processes.
-            _ = control.GetProcessId(out var processId);
-            var isSystem = control.IsSystemSoundsSession() == 0;
-            var (key, name, path) = isSystem ? (null, "", null) : _processes.Get(processId);
-            sessions.Add(new AudioSession(id, endpoint.Id, processId, key, name, isSystem, state == SessionPlaying, level, muted != 0, path));
+                // GetProcessId returns a success code other than S_OK for sessions shared by several processes.
+                _ = control.GetProcessId(out var processId);
+                var isSystem = control.IsSystemSoundsSession() == 0;
+                var (key, name, path) = isSystem ? (null, "", null) : _processes.Get(processId);
+                sessions.Add(new AudioSession(id, endpoint.Id, processId, key, name, isSystem, state == SessionPlaying, level, muted != 0, path));
+            }
         }
-
-        Marshal.ReleaseComObject(enumerator);
+        finally
+        {
+            Marshal.ReleaseComObject(enumerator);
+        }
     }
 
     private void ReleaseSessions()
@@ -242,25 +264,41 @@ public sealed class WindowsAudioSystem : IAudioSystem
 
         public static Endpoint? TryOpen(string id, DeviceFlow flow, IMMDevice device, IAudioSessionNotification notifications)
         {
-            if (device.OpenPropertyStore(0, out var store) < 0
-                || device.Activate(typeof(IAudioEndpointVolume).GUID, AllContexts, 0, out var volume) < 0
-                || device.Activate(typeof(IAudioSessionManager2).GUID, AllContexts, 0, out var sessions) < 0)
+            if (device.OpenPropertyStore(0, out var store) < 0)
             {
                 return null;
             }
 
-            var fullName = ReadString(store, FriendlyName) ?? id;
-            var container = ReadGuid(store, PropertyKey.Container);
-            var description = new AudioDevice(
-                id,
-                ReadString(store, Description) ?? fullName,
-                fullName,
-                flow,
-                IsActive: true,
-                KindOf(ReadUInt(store, FormFactor)),
-                IsVirtual: ReadString(store, Enumerator) is "ROOT",
-                container == ComputerContainer ? null : container);
-            Marshal.ReleaseComObject(store);
+            AudioDevice description;
+            try
+            {
+                var fullName = ReadString(store, FriendlyName) ?? id;
+                var container = ReadGuid(store, PropertyKey.Container);
+                description = new AudioDevice(
+                    id,
+                    ReadString(store, Description) ?? fullName,
+                    fullName,
+                    flow,
+                    IsActive: true,
+                    KindOf(ReadUInt(store, FormFactor)),
+                    IsVirtual: ReadString(store, Enumerator) is "ROOT",
+                    container == ComputerContainer ? null : container);
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(store);
+            }
+
+            if (device.Activate(typeof(IAudioEndpointVolume).GUID, AllContexts, 0, out var volume) < 0)
+            {
+                return null;
+            }
+
+            if (device.Activate(typeof(IAudioSessionManager2).GUID, AllContexts, 0, out var sessions) < 0)
+            {
+                Marshal.ReleaseComObject(volume);
+                return null;
+            }
 
             var manager = (IAudioSessionManager2)sessions;
             _ = manager.RegisterSessionNotification(notifications);
@@ -268,8 +306,14 @@ public sealed class WindowsAudioSystem : IAudioSystem
             // Windows only reports new sessions after the list has been read once.
             if (manager.GetSessionEnumerator(out var enumerator) >= 0)
             {
-                _ = enumerator.GetCount(out _);
-                Marshal.ReleaseComObject(enumerator);
+                try
+                {
+                    _ = enumerator.GetCount(out _);
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(enumerator);
+                }
             }
 
             return new Endpoint(description, (IAudioEndpointVolume)volume, manager);
@@ -299,7 +343,7 @@ public sealed class WindowsAudioSystem : IAudioSystem
         private static string? ReadString(IPropertyStore store, PropertyKey key)
         {
             const ushort Text = 31;
-            return Read(store, key, v => v.Type == Text ? Marshal.PtrToStringUni(v.Pointer) : null);
+            return Read(store, key, v => v.Type == Text && v.Pointer != 0 ? Marshal.PtrToStringUni(v.Pointer) : null);
         }
 
         private static uint? ReadUInt(IPropertyStore store, PropertyKey key)
@@ -311,7 +355,7 @@ public sealed class WindowsAudioSystem : IAudioSystem
         private static Guid? ReadGuid(IPropertyStore store, PropertyKey key)
         {
             const ushort ClassId = 72;
-            return Read<Guid?>(store, key, v => v.Type == ClassId ? Marshal.PtrToStructure<Guid>(v.Pointer) : null);
+            return Read<Guid?>(store, key, v => v.Type == ClassId && v.Pointer != 0 ? Marshal.PtrToStructure<Guid>(v.Pointer) : null);
         }
 
         private static T? Read<T>(IPropertyStore store, PropertyKey key, Func<PropVariant, T?> convert)

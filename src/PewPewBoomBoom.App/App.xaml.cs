@@ -47,6 +47,18 @@ public partial class App : Application
         }
 
         var log = new ErrorLog(options.LogPath);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception exception)
+            {
+                log.Write(exception);
+            }
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            log.Write(args.Exception);
+            args.SetObserved();
+        };
         DispatcherUnhandledException += (_, args) =>
         {
             log.Write(args.Exception);
@@ -62,7 +74,7 @@ public partial class App : Application
         _headset = new SteelSeriesExtras(new HidHeadsetPortFinder());
         _bluetooth = new BluetoothExtras(new WindowsBatterySource());
         _host = new MixerHost(() => new WindowsAudioSystem(), new JsonSettingsStore(options.SettingsPath), [_headset, _bluetooth]);
-        var startup = StartupRegistration.ForThisApp();
+        var startup = StartupRegistration.ForThisApp(log.Write);
         if (_setup.IsInstalled)
         {
             startup.Refresh();
@@ -72,7 +84,7 @@ public partial class App : Application
         var viewModel = new MainViewModel(
             change => _host.Post(engine => engine.Edit(change)),
             startup,
-            () => _ = InstallUpdateAsync(updates),
+            () => _ = InstallUpdateAsync(updates, log),
             () => _ = updates.CheckNowAsync(Task.Delay, _closing.Token),
             canCheckForUpdates: _setup.IsInstalled);
         viewModel.ShowUpdate(updates.Status);
@@ -91,7 +103,7 @@ public partial class App : Application
         OpenWindow(_window, options);
 
         // Once Windows has nothing left to do, the window and the tray icon are there.
-        Dispatcher.BeginInvoke(() => _ = ProveStartAsync(options), DispatcherPriority.ApplicationIdle);
+        Dispatcher.BeginInvoke(() => _ = ProveStartAsync(options, log), DispatcherPriority.ApplicationIdle);
         _ = Task.Run(() => updates.RunAsync(Task.Delay, _closing.Token));
     }
 
@@ -127,20 +139,32 @@ public partial class App : Application
         _instance?.Dispose();
         _http?.Dispose();
         _releaseKey?.Dispose();
+        _closing.Dispose();
         base.OnExit(e);
     }
 
-    private async Task ProveStartAsync(LaunchOptions options)
+    private async Task ProveStartAsync(LaunchOptions options, ErrorLog log)
     {
-        ConfirmStart(options);
-        _isConfirmed = true;
-        if (_setup.IsInstalled)
+        try
         {
-            await Task.Delay(ProofTime, _closing.Token);
-            if (!_isBroken)
+            ConfirmStart(options);
+            _isConfirmed = true;
+            if (_setup.IsInstalled)
             {
-                await Task.Run(_setup.DropPrevious);
+                await Task.Delay(ProofTime, _closing.Token);
+                if (!_isBroken)
+                {
+                    await Task.Run(_setup.DropPrevious);
+                }
             }
+        }
+        catch (OperationCanceledException) when (_closing.IsCancellationRequested)
+        {
+            // Closing during startup confirmation.
+        }
+        catch (Exception exception)
+        {
+            log.Write(exception);
         }
     }
 
@@ -156,6 +180,7 @@ public partial class App : Application
     {
         var identity = AppIdentity.Current;
         _http = new HttpClient();
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"{identity.Id}/{ReleaseManifest.Format(identity.Version)}");
         _releaseKey = identity.OpenReleaseKey();
         using var folder = _setup.Folder();
         var updater = new Updater(
@@ -167,11 +192,22 @@ public partial class App : Application
         return new UpdateFlow(updater, log.Write, options.UpdateFailed);
     }
 
-    private async Task InstallUpdateAsync(UpdateFlow updates)
+    private async Task InstallUpdateAsync(UpdateFlow updates, ErrorLog log)
     {
-        if (await updates.InstallAsync(_closing.Token))
+        try
         {
-            Shutdown();
+            if (await updates.InstallAsync(_closing.Token))
+            {
+                Shutdown();
+            }
+        }
+        catch (OperationCanceledException) when (_closing.IsCancellationRequested)
+        {
+            // Closing during update installation.
+        }
+        catch (Exception exception)
+        {
+            log.Write(exception);
         }
     }
 

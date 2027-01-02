@@ -23,10 +23,11 @@ public static class WindowFitter
         }
 
         // The same size to the eye, on a screen with other scaling.
-        var scaled = place.Scale == screen.Scale ? place : place with
+        var sourceScale = double.IsFinite(place.Scale) && place.Scale > 0 ? place.Scale : screen.Scale;
+        var scaled = sourceScale == screen.Scale ? place with { Scale = screen.Scale } : place with
         {
-            Width = (int)Math.Round(place.Width * screen.Scale / place.Scale),
-            Height = (int)Math.Round(place.Height * screen.Scale / place.Scale),
+            Width = (int)Math.Clamp(Math.Round(place.Width * screen.Scale / sourceScale), 1, 32768),
+            Height = (int)Math.Clamp(Math.Round(place.Height * screen.Scale / sourceScale), 1, 32768),
             Scale = screen.Scale,
         };
         if (IsVisible(scaled, screens))

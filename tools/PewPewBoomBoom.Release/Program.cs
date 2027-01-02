@@ -55,6 +55,7 @@ catch (Exception exception) when (exception is ReleaseException or IOException o
 static async Task<string> DownloadLatestAsync(ReleaseSettings settings)
 {
     using var http = new HttpClient();
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("PewPewBoomBoom-Release/1.0");
     using var key = ECDsa.Create();
     key.ImportFromPem(await File.ReadAllTextAsync(settings.PublicKeyPath));
     var source = new SignedReleaseSource(http, settings.ReleasesUrl, settings.AppId, key);

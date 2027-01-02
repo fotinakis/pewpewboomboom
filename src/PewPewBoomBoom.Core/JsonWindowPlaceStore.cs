@@ -20,7 +20,11 @@ public sealed class JsonWindowPlaceStore(string path, Action<Exception> report) 
     {
         try
         {
-            return File.Exists(path) && JsonFile.Read<WindowPlace>(path) is { Width: > 0, Height: > 0, Scale: > 0 } place ? place : null;
+            return File.Exists(path)
+                && JsonFile.Read<WindowPlace>(path) is { Width: > 0 and <= 32768, Height: > 0 and <= 32768, Scale: >= 0.25 and <= 10 } place
+                && double.IsFinite(place.Scale)
+                ? place
+                : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {

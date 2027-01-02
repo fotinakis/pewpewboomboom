@@ -8,6 +8,7 @@ public abstract class BackgroundExtras(TimeSpan interval) : IDeviceExtras
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private volatile IReadOnlyList<DeviceExtraState> _states = [];
     private Task? _loop;
+    private int _disposed;
 
     public event Action? Changed;
 
@@ -21,10 +22,14 @@ public abstract class BackgroundExtras(TimeSpan interval) : IDeviceExtras
 
     public void Dispose()
     {
-        if (!_stop.IsCancellationRequested)
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
             _stop.Cancel();
             _loop?.Wait(TimeSpan.FromSeconds(3));
+            if (_loop is null or { IsCompleted: true })
+            {
+                _stop.Dispose();
+            }
         }
 
         GC.SuppressFinalize(this);

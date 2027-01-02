@@ -44,17 +44,32 @@ public sealed class Updater(SignedReleaseSource source, Version? installed, stri
 
     public async Task HandOverAsync(CancellationToken cancel)
     {
+        var path = FileFor(Found);
+        var trusted = false;
         // While this handle is open nothing can change the file, so what is checked here is what runs.
-        var program = new FileStream(FileFor(Found), FileMode.Open, FileAccess.Read, FileShare.Read);
+        var program = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         await using (program.ConfigureAwait(false))
         {
             var hash = await SHA256.HashDataAsync(program, cancel).ConfigureAwait(false);
-            if (program.Length != Found.Size || Convert.ToHexString(hash) != Found.Sha256)
+            trusted = program.Length == Found.Size && Convert.ToHexString(hash) == Found.Sha256;
+            if (trusted)
             {
-                throw new UntrustedReleaseException("The download isn't the file that was signed.");
+                await starter.StartAsync(program.Name, cancel).ConfigureAwait(false);
+            }
+        }
+
+        if (!trusted)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                // Preserve the verification failure.
             }
 
-            await starter.StartAsync(program.Name, cancel).ConfigureAwait(false);
+            throw new UntrustedReleaseException("The download isn't the file that was signed.");
         }
     }
 

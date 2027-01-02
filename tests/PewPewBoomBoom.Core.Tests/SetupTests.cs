@@ -40,7 +40,7 @@ public class SetupRunnerTests
     {
         _setup.InstalledVersion = null;
         Assert.Equal(SetupResult.Done, Runner.Install(Arguments));
-        Assert.Equal(["stage", "stop", "swap", "confirm --background", "drop", "register 1.1.0 True", "clean"], _setup.Steps);
+        Assert.Equal(["stage", "stop", "swap", "confirm --background", "register 1.1.0 True", "clean"], _setup.Steps);
         Assert.Empty(_failures);
     }
 
@@ -53,7 +53,8 @@ public class SetupRunnerTests
             return Arguments;
         });
         Assert.Equal(SetupResult.Done, result);
-        Assert.Equal(["stage", "wait", "swap", "confirm --background", "drop", "register 1.1.0 False", "clean"], _setup.Steps);
+        Assert.Equal(["stage", "wait", "swap", "confirm --background", "register 1.1.0 False", "clean"], _setup.Steps);
+        Assert.DoesNotContain("drop", _setup.Steps);
     }
 
     [Fact]
