@@ -38,7 +38,10 @@ public sealed record UpdateStatus(UpdateStage Stage, int Progress = 0)
     public bool HasUpdate => Stage is UpdateStage.Available or UpdateStage.Downloading or UpdateStage.Failed;
 }
 
-/// <summary>Decides when to look for updates. It only downloads and installs one when asked.</summary>
+/// <summary>
+/// Checks for updates on a schedule and when the user asks. Scheduled checks install newer releases automatically,
+/// while manual checks offer the update button for the user to click.
+/// </summary>
 /// <param name="lastFailed">Whether the app is back because the last update didn't work.</param>
 [SuppressMessage("Design", "CA1001", Justification = "The semaphore holds nothing to release unless its wait handle is used.")]
 public sealed class UpdateFlow(IUpdater updater, Action<Exception> failed, bool lastFailed = false)
@@ -50,26 +53,35 @@ public sealed class UpdateFlow(IUpdater updater, Action<Exception> failed, bool 
 
     private readonly Lock _lock = new();
     private readonly SemaphoreSlim _updater = new(1);
+    private bool _handedOver;
 
     /// <summary>May be raised on any thread.</summary>
     public event Action<UpdateStatus>? Changed;
 
     public UpdateStatus Status { get; private set; } = lastFailed ? new(UpdateStage.Failed) : UpdateStatus.None;
 
-    /// <summary>Checks now and then at every interval until canceled.</summary>
-    public async Task RunAsync(Func<TimeSpan, CancellationToken, Task> wait, CancellationToken cancel)
+    /// <summary>Checks now and then at every interval until canceled, automatically installing newer releases.</summary>
+    /// <returns>True when the app should close so that the update can be installed.</returns>
+    public async Task<bool> RunAsync(Func<TimeSpan, CancellationToken, Task> wait, CancellationToken cancel)
     {
+        var skipAutoInstall = lastFailed;
         try
         {
             while (true)
             {
-                await CheckAsync(cancel).ConfigureAwait(false);
+                if (await CheckAndMaybeInstallAsync(autoInstall: !skipAutoInstall, cancel).ConfigureAwait(false))
+                {
+                    return true;
+                }
+
+                skipAutoInstall = false;
                 await wait(CheckInterval, cancel).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
             // The app is closing.
+            return false;
         }
     }
 
@@ -80,17 +92,7 @@ public sealed class UpdateFlow(IUpdater updater, Action<Exception> failed, bool 
         await _updater.WaitAsync(cancel).ConfigureAwait(false);
         try
         {
-            if (await updater.CheckAsync(cancel).ConfigureAwait(false))
-            {
-                Change(now => now.HasUpdate ? null : new UpdateStatus(UpdateStage.Available));
-            }
-
-            return true;
-        }
-        catch (Exception exception) when (!cancel.IsCancellationRequested)
-        {
-            failed(exception);
-            return false;
+            return await CheckLockedAsync(offer: true, cancel).ConfigureAwait(false) is not null;
         }
         finally
         {
@@ -108,7 +110,23 @@ public sealed class UpdateFlow(IUpdater updater, Action<Exception> failed, bool 
 
         try
         {
-            var answer = new UpdateStatus(await CheckAsync(cancel).ConfigureAwait(false) ? UpdateStage.UpToDate : UpdateStage.CheckFailed);
+            bool succeeded;
+            await _updater.WaitAsync(cancel).ConfigureAwait(false);
+            try
+            {
+                if (_handedOver || Status.Stage != UpdateStage.Checking)
+                {
+                    return;
+                }
+
+                succeeded = await CheckLockedAsync(offer: true, cancel).ConfigureAwait(false) is not null;
+            }
+            finally
+            {
+                _updater.Release();
+            }
+
+            var answer = new UpdateStatus(succeeded ? UpdateStage.UpToDate : UpdateStage.CheckFailed);
             if (Change(now => now.Stage == UpdateStage.Checking ? answer : null))
             {
                 await wait(AnswerTime, cancel).ConfigureAwait(false);
@@ -132,8 +150,75 @@ public sealed class UpdateFlow(IUpdater updater, Action<Exception> failed, bool 
         await _updater.WaitAsync(cancel).ConfigureAwait(false);
         try
         {
+            return await DownloadAndHandOverLockedAsync(cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            _updater.Release();
+        }
+    }
+
+    private async Task<bool> CheckAndMaybeInstallAsync(bool autoInstall, CancellationToken cancel)
+    {
+        await _updater.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            if (_handedOver)
+            {
+                return false;
+            }
+
+            var hasUpdate = await CheckLockedAsync(offer: !autoInstall, cancel).ConfigureAwait(false);
+            if (hasUpdate != true || !autoInstall)
+            {
+                return false;
+            }
+
+            Change(_ => new UpdateStatus(UpdateStage.Downloading));
+            return await DownloadAndHandOverLockedAsync(cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            _updater.Release();
+        }
+    }
+
+    /// <returns>Whether a newer release is available, or null when the check failed.</returns>
+    private async Task<bool?> CheckLockedAsync(bool offer, CancellationToken cancel)
+    {
+        try
+        {
+            var hasUpdate = await updater.CheckAsync(cancel).ConfigureAwait(false);
+            if (hasUpdate && offer)
+            {
+                Change(now => now.HasUpdate ? null : new UpdateStatus(UpdateStage.Available));
+            }
+            else if (!hasUpdate)
+            {
+                Change(now => now.Stage == UpdateStage.Failed ? UpdateStatus.None : null);
+            }
+
+            return hasUpdate;
+        }
+        catch (Exception exception) when (!cancel.IsCancellationRequested)
+        {
+            failed(exception);
+            return null;
+        }
+    }
+
+    private async Task<bool> DownloadAndHandOverLockedAsync(CancellationToken cancel)
+    {
+        if (_handedOver)
+        {
+            return false;
+        }
+
+        try
+        {
             await updater.DownloadAsync(progress => Change(now => now.Progress == progress ? null : new UpdateStatus(UpdateStage.Downloading, progress)), cancel).ConfigureAwait(false);
             await updater.HandOverAsync(cancel).ConfigureAwait(false);
+            _handedOver = true;
             return true;
         }
         catch (Exception exception) when (!cancel.IsCancellationRequested)
@@ -141,10 +226,6 @@ public sealed class UpdateFlow(IUpdater updater, Action<Exception> failed, bool 
             failed(exception);
             Change(_ => new UpdateStatus(UpdateStage.Failed));
             return false;
-        }
-        finally
-        {
-            _updater.Release();
         }
     }
 

@@ -35,3 +35,7 @@ The ways that come with Windows don't fit. The Microsoft Store reviews every rel
 * Other programs that run as the same user can change the installed app, as they can with any app installed for one user.
 * Losing both the key and its backup means friends have to install a new version by hand.
 * Every update downloads the whole program.
+
+## Updates
+
+* **2027-01-01:** Newer signed releases found on a scheduled check download and install automatically while showing the progress bar in the window, with no click required. Manual **Check for updates** checks keep offering the clickable **Update** button when a newer release is found. After a failed update rolls back, automatic retrying waits until the next scheduled check while keeping the manual retry button available.

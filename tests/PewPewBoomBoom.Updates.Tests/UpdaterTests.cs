@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using PewPewBoomBoom.Core.Updates;
 
 namespace PewPewBoomBoom.Updates.Tests;
@@ -90,5 +91,16 @@ public sealed class UpdaterTests : IDisposable, IUpdateStarter
     {
         await Assert.ThrowsAsync<InvalidOperationException>(() => Updater("1.0.0").DownloadAsync(_ => { }, default));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Updater("1.0.0").HandOverAsync(default));
+    }
+
+    [Fact]
+    public async Task Clears_a_found_update_when_latest_is_no_longer_newer()
+    {
+        var updater = Updater("1.0.0");
+        Assert.True(await updater.CheckAsync(default));
+        var pulled = new ReleaseManifest("App", "1.0.0", "App-Setup.exe", 3, Convert.ToHexString(SHA256.HashData([1, 2, 3])));
+        _site.Description = SignedRelease.Sign(pulled, _site.Key);
+        Assert.False(await updater.CheckAsync(default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => updater.DownloadAsync(_ => { }, default));
     }
 }

@@ -84,7 +84,7 @@ public partial class App : Application
         var viewModel = new MainViewModel(
             change => _host.Post(engine => engine.Edit(change)),
             startup,
-            () => _ = InstallUpdateAsync(updates, log),
+            () => _ = RunUpdateActionAsync(() => updates.InstallAsync(_closing.Token), log),
             () => _ = updates.CheckNowAsync(Task.Delay, _closing.Token),
             canCheckForUpdates: _setup.IsInstalled);
         viewModel.ShowUpdate(updates.Status);
@@ -104,7 +104,7 @@ public partial class App : Application
 
         // Once Windows has nothing left to do, the window and the tray icon are there.
         Dispatcher.BeginInvoke(() => _ = ProveStartAsync(options, log), DispatcherPriority.ApplicationIdle);
-        _ = Task.Run(() => updates.RunAsync(Task.Delay, _closing.Token));
+        _ = Task.Run(() => RunUpdateActionAsync(() => updates.RunAsync(Task.Delay, _closing.Token), log));
     }
 
     private static void OpenWindow(MainWindow window, LaunchOptions options)
@@ -192,18 +192,18 @@ public partial class App : Application
         return new UpdateFlow(updater, log.Write, options.UpdateFailed);
     }
 
-    private async Task InstallUpdateAsync(UpdateFlow updates, ErrorLog log)
+    private async Task RunUpdateActionAsync(Func<Task<bool>> action, ErrorLog log)
     {
         try
         {
-            if (await updates.InstallAsync(_closing.Token))
+            if (await action())
             {
-                Shutdown();
+                _ = Dispatcher.BeginInvoke(Shutdown);
             }
         }
         catch (OperationCanceledException) when (_closing.IsCancellationRequested)
         {
-            // Closing during update installation.
+            // Closing while updating.
         }
         catch (Exception exception)
         {

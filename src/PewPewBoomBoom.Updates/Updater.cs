@@ -28,10 +28,7 @@ public sealed class Updater(SignedReleaseSource source, Version? installed, stri
         var latest = await source.GetLatestAsync(cancel).ConfigureAwait(false);
 
         // An older release is never offered, even when it is signed.
-        if (ReleaseManifest.TryParseVersion(latest.Version, out var version) && version > installed)
-        {
-            _found = latest;
-        }
+        _found = ReleaseManifest.TryParseVersion(latest.Version, out var version) && version > installed ? latest : null;
 
         return _found is not null;
     }

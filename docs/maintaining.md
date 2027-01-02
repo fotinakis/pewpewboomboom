@@ -62,7 +62,7 @@ The release key is in `%USERPROFILE%\.pewpewboomboom`, readable only by your Win
 
 ## Updates
 
-A release is one program that is the app, its installer and its updater. The installed app looks for a new release when it starts, every few hours, and with **Check for updates** in Settings. It only installs releases signed with the release key, and goes back to the old version if the new one doesn't start. See [ADR 3](../adrs/0003-own-installer-and-updater.md). A copy built from source doesn't install or update itself.
+A release is one program that is the app, its installer and its updater. The installed app looks for a new release when it starts and every few hours, downloading and installing newer releases signed with the release key automatically while showing progress in the window. **Check for updates** in Settings checks on demand and offers the **Update** button when a newer release is found. The app goes back to the old version if the new one doesn't start. See [ADR 3](../adrs/0003-own-installer-and-updater.md). A copy built from source doesn't install or update itself.
 
 The app is installed in `%LOCALAPPDATA%\Programs\PewPewBoomBoom`. Uninstalling it from Windows' list of installed apps keeps the settings. Problems with installing and updating are in `%APPDATA%\PewPewBoomBoom\setup.log`.
 

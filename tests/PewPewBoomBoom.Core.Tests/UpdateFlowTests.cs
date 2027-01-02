@@ -66,7 +66,7 @@ public class UpdateFlowTests
     {
         _updater.HasUpdate = true;
         await _flow.CheckAsync(default);
-        _updater.Problem = new HttpRequestException("offline");
+        _updater.CheckProblem = new HttpRequestException("offline");
         await _flow.CheckAsync(default);
         Assert.Single(_failures);
         Assert.Equal(UpdateStage.Available, _flow.Status.Stage);
@@ -77,7 +77,7 @@ public class UpdateFlowTests
     {
         using var closing = new CancellationTokenSource();
         var waits = new List<TimeSpan>();
-        await _flow.RunAsync((interval, cancel) =>
+        var shouldClose = await _flow.RunAsync((interval, cancel) =>
         {
             waits.Add(interval);
             if (waits.Count == 3)
@@ -87,8 +87,90 @@ public class UpdateFlowTests
 
             return Task.Delay(0, cancel);
         }, closing.Token);
+        Assert.False(shouldClose);
         Assert.Equal(3, _updater.Checks);
         Assert.All(waits, w => Assert.Equal(UpdateFlow.CheckInterval, w));
+    }
+
+    [Fact]
+    public async Task Automatically_installs_when_a_scheduled_check_finds_an_update()
+    {
+        _updater.HasUpdate = true;
+        var shouldClose = await _flow.RunAsync((_, _) => throw new InvalidOperationException("must not wait"), default);
+        Assert.True(shouldClose);
+        Assert.Equal((1, 1, 1), (_updater.Checks, _updater.Downloads, _updater.Installs));
+        Assert.Equal([new(UpdateStage.Downloading), new(UpdateStage.Downloading, 50)], _seen);
+    }
+
+    [Fact]
+    public async Task Automatically_installs_on_a_later_scheduled_check()
+    {
+        var waits = new List<TimeSpan>();
+        var shouldClose = await _flow.RunAsync((interval, _) =>
+        {
+            waits.Add(interval);
+            _updater.HasUpdate = true;
+            return Task.CompletedTask;
+        }, default);
+        Assert.True(shouldClose);
+        Assert.Equal([UpdateFlow.CheckInterval], waits);
+        Assert.Equal((2, 1, 1), (_updater.Checks, _updater.Downloads, _updater.Installs));
+    }
+
+    [Fact]
+    public async Task Retries_automatically_on_the_next_interval_after_a_failed_auto_update()
+    {
+        _updater.HasUpdate = true;
+        _updater.Problem = new HttpRequestException("drop");
+        var waits = 0;
+        var shouldClose = await _flow.RunAsync((_, _) =>
+        {
+            waits++;
+            Assert.Equal(UpdateStage.Failed, _flow.Status.Stage);
+            _updater.Problem = null;
+            return Task.CompletedTask;
+        }, default);
+        Assert.True(shouldClose);
+        Assert.Equal(1, waits);
+        Assert.Equal(1, _updater.Installs);
+    }
+
+    [Fact]
+    public async Task Waits_before_auto_retrying_when_coming_back_from_a_failed_update()
+    {
+        var flow = new UpdateFlow(_updater, _failures.Add, lastFailed: true);
+        _updater.HasUpdate = true;
+        var waits = new List<TimeSpan>();
+        var shouldClose = await flow.RunAsync((interval, _) =>
+        {
+            waits.Add(interval);
+            Assert.Equal((0, 0), (_updater.Downloads, _updater.Installs));
+            Assert.Equal(UpdateStage.Failed, flow.Status.Stage);
+            return Task.CompletedTask;
+        }, default);
+        Assert.True(shouldClose);
+        Assert.Equal([UpdateFlow.CheckInterval], waits);
+        Assert.Equal((1, 1), (_updater.Downloads, _updater.Installs));
+    }
+
+    [Fact]
+    public async Task Does_not_install_when_a_failed_update_is_no_longer_offered()
+    {
+        var flow = new UpdateFlow(_updater, _failures.Add, lastFailed: true);
+        using var closing = new CancellationTokenSource();
+        var waits = 0;
+        var shouldClose = await flow.RunAsync((_, cancel) =>
+        {
+            if (++waits == 2)
+            {
+                closing.Cancel();
+            }
+
+            return Task.Delay(0, cancel);
+        }, closing.Token);
+        Assert.False(shouldClose);
+        Assert.Equal(UpdateStage.None, flow.Status.Stage);
+        Assert.Equal((0, 0), (_updater.Downloads, _updater.Installs));
     }
 
     [Fact]
@@ -118,7 +200,7 @@ public class UpdateFlowTests
     [Fact]
     public async Task A_check_on_request_says_when_it_did_not_work()
     {
-        _updater.Problem = new HttpRequestException("offline");
+        _updater.CheckProblem = new HttpRequestException("offline");
         await _flow.CheckNowAsync((_, _) => Task.CompletedTask, default);
         Assert.Equal([UpdateStage.Checking, UpdateStage.CheckFailed, UpdateStage.None], _seen.Select(s => s.Stage));
     }
@@ -147,6 +229,8 @@ public class UpdateFlowTests
     {
         public bool HasUpdate { get; set; }
 
+        public Exception? CheckProblem { get; set; }
+
         public Exception? Problem { get; set; }
 
         public Exception? HandOverProblem { get; set; }
@@ -160,7 +244,7 @@ public class UpdateFlowTests
         public Task<bool> CheckAsync(CancellationToken cancel)
         {
             Checks++;
-            return Problem is null ? Task.FromResult(HasUpdate) : Task.FromException<bool>(Problem);
+            return CheckProblem is null ? Task.FromResult(HasUpdate) : Task.FromException<bool>(CheckProblem);
         }
 
         public Task DownloadAsync(Action<int> progress, CancellationToken cancel)

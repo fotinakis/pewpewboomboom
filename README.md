@@ -18,7 +18,7 @@ Sane fallbacks when you disconnect your headphones. Meant for gamers who just wa
 2. If Windows says it protected your PC, click **More info**, then **Run anyway**. The app isn't signed for Windows.
 3. Click **Install**.
 
-It works on 64-bit Windows and needs nothing else installed. When there's a new version, an **Update** button appears in the app.
+It works on 64-bit Windows and needs nothing else installed. The app updates itself automatically on its schedule, and **Check for updates** in Settings lets you check and install on demand.
 
 ---
 
