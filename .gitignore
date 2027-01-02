@@ -481,3 +481,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Native Rust APO build artifacts
+src/PewPewBoomBoom.Apo/target/
