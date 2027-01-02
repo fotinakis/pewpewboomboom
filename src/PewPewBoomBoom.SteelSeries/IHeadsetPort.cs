@@ -5,6 +5,8 @@ public interface IHeadsetPort : IDisposable
 {
     Guid ContainerId { get; }
 
+    IHeadsetProtocol Protocol => Nova5Protocol.Instance;
+
     Task WriteAsync(ReadOnlyMemory<byte> report, CancellationToken cancellation);
 
     /// <returns>The next report, whether a reply or an announcement. Canceling loses none.</returns>

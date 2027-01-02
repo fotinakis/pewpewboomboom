@@ -96,6 +96,59 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.DoesNotContain("hidden\":", System.IO.File.ReadAllText(File));
     }
 
+    [Fact]
+    public void Minimal_and_current_schema_files_round_trip_with_expected_defaults()
+    {
+        Directory.CreateDirectory(_folder);
+        System.IO.File.WriteAllText(File, "{}");
+        var store = new JsonSettingsStore(File);
+        var defaults = store.Load();
+        Assert.Equal(1, defaults.Version);
+        Assert.True(defaults.ShowAux);
+        Assert.False(defaults.LevelsInitialized);
+        Assert.All(Channels.All, id => Assert.Equal(1, defaults[id].Volume));
+        Assert.Empty(defaults.Pins);
+
+        const string Snapshot = """
+            {
+              "version": 1,
+              "showAux": false,
+              "levelsInitialized": true,
+              "channels": {
+                "master": {
+                  "volume": 0.8,
+                  "muted": false,
+                  "devices": [
+                    { "id": "dev-1", "name": "Headphones", "fullName": "Headphones (Headset)", "enabled": true }
+                  ]
+                },
+                "game": { "volume": 0.6, "muted": true, "devices": [] },
+                "chat": { "volume": 1, "muted": false, "devices": [] },
+                "mic": { "volume": 0.5, "muted": false, "devices": [] },
+                "aux": { "volume": 0.4, "muted": false, "devices": [] }
+              },
+              "pins": {
+                "discord.exe": { "name": "Discord", "channel": "chat" }
+              }
+            }
+            """;
+        System.IO.File.WriteAllText(File, Snapshot);
+        var loaded = store.Load();
+        Assert.False(loaded.ShowAux);
+        Assert.True(loaded.LevelsInitialized);
+        Assert.Equal(0.8, loaded[ChannelId.Master].Volume);
+        Assert.True(loaded[ChannelId.Game].Muted);
+        Assert.Equal(new PinnedApp("Discord", ChannelId.Chat), loaded.Pins["discord.exe"]);
+        Assert.Equal(new DeviceEntry("dev-1", "Headphones", "Headphones (Headset)", Enabled: true), Assert.Single(loaded[ChannelId.Master].Devices));
+
+        store.Save(loaded);
+        var saved = System.IO.File.ReadAllText(File);
+        Assert.Contains("\"showAux\": false", saved, StringComparison.Ordinal);
+        Assert.Contains("\"levelsInitialized\": true", saved, StringComparison.Ordinal);
+        Assert.Contains("\"discord.exe\"", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"hidden\"", saved, StringComparison.Ordinal);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_folder))

@@ -6,53 +6,42 @@ using Microsoft.Win32.SafeHandles;
 namespace PewPewBoomBoom.SteelSeries;
 
 /// <summary>Finds a supported dongle among the USB HID devices.</summary>
-public sealed partial class HidHeadsetPortFinder : IHeadsetPortFinder
+public sealed partial class HidHeadsetPortFinder(IReadOnlyList<HeadsetModel>? models = null) : IHeadsetPortFinder
 {
-    private const int VendorId = 0x1038;
-
-    /// <summary>Takes requests and gives replies.</summary>
-    private static readonly HidInterface Status = new("mi_03", 0xFFC0, 0xC0000000);
-
-    /// <summary>Tells about changes without being asked. It is opened for reading only.</summary>
-    private static readonly HidInterface Announcements = new("mi_05", 0xFF00, 0x80000000);
-
-    /// <summary>Add a model only after checking that it uses <see cref="Nova5Protocol"/>.</summary>
-    private static readonly int[] ProductIds =
-    [
-        0x2264, // Arctis Nova 5X
-    ];
+    private readonly IReadOnlyList<HeadsetModel> _models = models ?? HeadsetModels.All;
 
     public IHeadsetPort? Open()
     {
         var interfaces = Interfaces();
-        if (Open(interfaces, Status) is not { } status)
+        foreach (var model in _models)
         {
-            return null;
+            if (Open(interfaces, model, model.Status) is not { } status)
+            {
+                continue;
+            }
+
+            if (ContainerOf(status.Instance) is { } container && Open(interfaces, model, model.Announcements, container) is { } announcements)
+            {
+                return new HidPort(status.Handle, announcements.Handle, container, model.Protocol, model.ReportLength);
+            }
+
+            status.Handle.Dispose();
         }
 
-        if (ContainerOf(status.Instance) is { } container && Open(interfaces, Announcements, container) is { } announcements)
-        {
-            return new HidPort(status.Handle, announcements.Handle, container);
-        }
-
-        status.Handle.Dispose();
         return null;
     }
 
-    private static (SafeFileHandle Handle, uint Instance)? Open(List<(string Path, uint Instance)> interfaces, HidInterface wanted, Guid? container = null)
+    private static (SafeFileHandle Handle, uint Instance)? Open(List<(string Path, uint Instance)> interfaces, HeadsetModel model, HidEndpoint wanted, Guid? container = null)
     {
         foreach (var (path, instance) in interfaces)
         {
-            if (!path.Contains(wanted.Name, StringComparison.OrdinalIgnoreCase)
-                || !path.Contains($"vid_{VendorId:x4}", StringComparison.OrdinalIgnoreCase)
-                || !ProductIds.Any(id => path.Contains($"pid_{id:x4}", StringComparison.OrdinalIgnoreCase))
-                || (container is { } required && ContainerOf(instance) != required))
+            if (!model.MatchesPath(path, wanted) || (container is { } required && ContainerOf(instance) != required))
             {
                 continue;
             }
 
             var handle = CreateFile(path, wanted.Access, 3, 0, 3, 0x40000000, 0);
-            if (!handle.IsInvalid && Matches(handle, wanted.UsagePage))
+            if (!handle.IsInvalid && Matches(handle, wanted.UsagePage, model.ReportLength))
             {
                 return (handle, instance);
             }
@@ -63,7 +52,7 @@ public sealed partial class HidHeadsetPortFinder : IHeadsetPortFinder
         return null;
     }
 
-    private static bool Matches(SafeFileHandle handle, ushort usagePage)
+    private static bool Matches(SafeFileHandle handle, ushort usagePage, int reportLength)
     {
         if (!HidD_GetPreparsedData(handle, out var data))
         {
@@ -74,7 +63,8 @@ public sealed partial class HidHeadsetPortFinder : IHeadsetPortFinder
         {
             return HidP_GetCaps(data, out var caps) >= 0
                 && caps.UsagePage == usagePage
-                && caps is { OutputReportLength: Nova5Protocol.ReportLength, InputReportLength: Nova5Protocol.ReportLength };
+                && caps.OutputReportLength == reportLength
+                && caps.InputReportLength == reportLength;
         }
         finally
         {
@@ -141,8 +131,6 @@ public sealed partial class HidHeadsetPortFinder : IHeadsetPortFinder
         return result;
     }
 
-    private sealed record HidInterface(string Name, ushort UsagePage, uint Access);
-
     internal sealed class HidPort : IHeadsetPort
     {
         private const int ReportQueueCapacity = 64;
@@ -154,24 +142,29 @@ public sealed partial class HidHeadsetPortFinder : IHeadsetPortFinder
         private readonly CancellationTokenSource _stop = new();
         private readonly Stream _status;
         private readonly Stream _announcements;
+        private readonly int _reportLength;
         private int _disposed;
 
         // No buffering: one read or write is exactly one report.
-        public HidPort(SafeFileHandle status, SafeFileHandle announcements, Guid containerId)
-            : this(new FileStream(status, FileAccess.ReadWrite, bufferSize: 0, isAsync: true), new FileStream(announcements, FileAccess.Read, bufferSize: 0, isAsync: true), containerId)
+        public HidPort(SafeFileHandle status, SafeFileHandle announcements, Guid containerId, IHeadsetProtocol protocol, int reportLength)
+            : this(new FileStream(status, FileAccess.ReadWrite, bufferSize: 0, isAsync: true), new FileStream(announcements, FileAccess.Read, bufferSize: 0, isAsync: true), containerId, protocol, reportLength)
         {
         }
 
-        internal HidPort(Stream status, Stream announcements, Guid containerId)
+        internal HidPort(Stream status, Stream announcements, Guid containerId, IHeadsetProtocol? protocol = null, int reportLength = Nova5Protocol.ReportLength)
         {
             _status = status;
             _announcements = announcements;
             ContainerId = containerId;
+            Protocol = protocol ?? Nova5Protocol.Instance;
+            _reportLength = reportLength;
             _ = CollectAsync(_status);
             _ = CollectAsync(_announcements);
         }
 
         public Guid ContainerId { get; }
+
+        public IHeadsetProtocol Protocol { get; }
 
         public Task WriteAsync(ReadOnlyMemory<byte> report, CancellationToken cancellation) => _status.WriteAsync(report, cancellation).AsTask();
 
@@ -196,7 +189,7 @@ public sealed partial class HidHeadsetPortFinder : IHeadsetPortFinder
             {
                 while (true)
                 {
-                    var buffer = new byte[Nova5Protocol.ReportLength];
+                    var buffer = new byte[_reportLength];
                     var length = await stream.ReadAsync(buffer, _stop.Token).ConfigureAwait(false);
                     if (length == 0)
                     {

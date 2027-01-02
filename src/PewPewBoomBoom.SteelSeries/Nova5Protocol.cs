@@ -12,6 +12,9 @@ public sealed record HeadsetStatus(bool IsPoweredOn, int? BatteryPercent, Balanc
 public static class Nova5Protocol
 {
     public const int ReportLength = 65;
+
+    public static IHeadsetProtocol Instance { get; } = new Protocol();
+
     private const byte StatusCommand = 0xB0;
     private const byte DialAnnouncement = 0x45;
     private const byte BatteryAnnouncement = 0xB7;
@@ -59,4 +62,13 @@ public static class Nova5Protocol
     private static int? Battery(byte percent) => percent <= 100 ? percent : null;
 
     private static BalanceDial Dial(byte game, byte chat) => new(game / 100.0, chat / 100.0);
+
+    private sealed class Protocol : IHeadsetProtocol
+    {
+        public byte[] StatusRequest() => Nova5Protocol.StatusRequest();
+
+        public HeadsetStatus? Parse(ReadOnlySpan<byte> report) => Nova5Protocol.Parse(report);
+
+        public HeadsetStatus? Apply(HeadsetStatus status, ReadOnlySpan<byte> report) => Nova5Protocol.Apply(status, report);
+    }
 }

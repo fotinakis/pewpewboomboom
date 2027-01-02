@@ -52,14 +52,14 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? check
             while (await NextAsync(port, wait - since.Elapsed, stop).ConfigureAwait(false) is { } report)
             {
                 // Other programs' replies arrive here too. Any status reply is good.
-                if (Nova5Protocol.Parse(report) is { } reply)
+                if (port.Protocol.Parse(report) is { } reply)
                 {
                     status = reply;
                     answered = true;
                     since.Restart();
                     wait = _checkInterval;
                 }
-                else if (status is not null && Nova5Protocol.Apply(status, report) is { } announced)
+                else if (status is not null && port.Protocol.Apply(status, report) is { } announced)
                 {
                     status = announced;
                 }
@@ -82,7 +82,7 @@ public sealed class SteelSeriesExtras(IHeadsetPortFinder finder, TimeSpan? check
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
         timeout.CancelAfter(_replyTimeout);
-        await port.WriteAsync(Nova5Protocol.StatusRequest(), timeout.Token).ConfigureAwait(false);
+        await port.WriteAsync(port.Protocol.StatusRequest(), timeout.Token).ConfigureAwait(false);
     }
 
     /// <returns>Null when nothing arrives in time.</returns>
