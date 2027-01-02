@@ -14,7 +14,7 @@ public sealed class DragController
 {
     private readonly FrameworkElement _root;
     private readonly DispatcherTimer _scroll = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(15) };
-    private ChannelControl? _source;
+    private IChannelDragTarget? _source;
     private IDrag? _drag;
     private HeldCopy? _copy;
     private Vector _grab;
@@ -35,14 +35,18 @@ public sealed class DragController
     /// <summary>False once the item is let go, even while it glides into place.</summary>
     public bool IsHolding => _source is not null;
 
-    public bool IsHeldBy(ChannelControl channel) => _source == channel;
+    public bool IsHeldBy(IChannelDragTarget channel) => ReferenceEquals(_source, channel);
 
     /// <param name="item">A device or app row in the channel.</param>
     /// <param name="grab">The point in the row that was pressed.</param>
-    public void Begin(ChannelControl source, FrameworkElement item, Point grab)
+    public void Begin(IChannelDragTarget source, FrameworkElement item, Point grab)
     {
+        if (source.Channel is not { } channel)
+        {
+            return;
+        }
+
         Settle();
-        var channel = (ChannelViewModel)source.DataContext;
         _grab = (Vector)grab;
         _copy = new HeldCopy(item) { Position = item.TranslatePoint(default, Surface) };
         _mouse = _copy.Position + _grab;
@@ -97,29 +101,29 @@ public sealed class DragController
         _drag = null;
     }
 
-    private void MoveDevice(ChannelControl source, DeviceDrag drag, HeldCopy copy)
+    private void MoveDevice(IChannelDragTarget source, DeviceDrag drag, HeldCopy copy)
     {
-        var inside = IsOver(source.DeviceMenu);
+        var inside = IsOver(source.DeviceMenuElement);
         int? index = null;
         if (inside)
         {
-            var list = source.DeviceList;
+            var list = source.DeviceListControl;
             var heights = list.Items.Cast<DeviceRow>().Where(r => r != drag.Slot).Select(r => Row(list, r)?.ActualHeight ?? 0);
             index = DragMath.Slot(Surface.TranslatePoint(copy.Position, list).Y, heights);
         }
 
         if (drag.WouldMove(index))
         {
-            ListMotion.Slide([source.DeviceList], () => drag.Slot, () => drag.MoveTo(index));
+            ListMotion.Slide([source.DeviceListControl], () => drag.Slot, () => drag.MoveTo(index));
         }
     }
 
     private void MoveApp(AppDrag drag)
     {
-        var over = ChannelUnderMouse()?.DataContext as ChannelViewModel;
+        var over = ChannelUnderMouse()?.Channel;
         if (drag.WouldMove(over))
         {
-            ListMotion.Slide([.. Channels().Select(c => c.AppList)], () => drag.Slot, () => drag.MoveOver(over));
+            ListMotion.Slide([.. Channels().Select(c => c.AppListControl)], () => drag.Slot, () => drag.MoveOver(over));
             SlotRow(drag)?.BringIntoView();
         }
     }
@@ -133,8 +137,8 @@ public sealed class DragController
 
         _source = null;
         _scroll.Stop();
-        ListMotion.Slide([source.DeviceList, .. Channels().Select(c => c.AppList)], () => drag.Slot, () => end(drag));
-        source.ReleaseMouseCapture();
+        ListMotion.Slide([source.DeviceListControl, .. Channels().Select(c => c.AppListControl)], () => drag.Slot, () => end(drag));
+        source.ReleaseDragCapture();
         if (SlotRow(drag) is { } slot)
         {
             slot.BringIntoView();
@@ -160,8 +164,8 @@ public sealed class DragController
     {
         if (_source is { } source && _drag is DeviceDrag)
         {
-            var scroller = source.DeviceScroller;
-            var step = IsOver(source.DeviceMenu) ? DragMath.ScrollStep(Surface.TranslatePoint(_mouse, scroller).Y, scroller.ActualHeight) : 0;
+            var scroller = source.DeviceScrollerControl;
+            var step = IsOver(source.DeviceMenuElement) ? DragMath.ScrollStep(Surface.TranslatePoint(_mouse, scroller).Y, scroller.ActualHeight) : 0;
             var offset = Math.Clamp(scroller.VerticalOffset + step, 0, scroller.ScrollableHeight);
             if (offset != scroller.VerticalOffset)
             {
@@ -173,15 +177,15 @@ public sealed class DragController
     }
 
     private FrameworkElement? SlotRow(IDrag drag) =>
-        Channels().SelectMany(c => new[] { c.DeviceList, c.AppList }).Select(list => Row(list, drag.Slot)).FirstOrDefault(row => row is not null);
+        Channels().SelectMany(c => new[] { c.DeviceListControl, c.AppListControl }).Select(list => Row(list, drag.Slot)).FirstOrDefault(row => row is not null);
 
     private static FrameworkElement? Row(ItemsControl list, object item) => list.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
 
-    private ChannelControl? ChannelUnderMouse() => Channels().FirstOrDefault(c => c.IsVisible && IsOver(c));
+    private IChannelDragTarget? ChannelUnderMouse() => Channels().FirstOrDefault(c => c.IsVisible && IsOver(c.ColumnElement));
 
     private bool IsOver(UIElement element) => new Rect(element.RenderSize).Contains(Surface.TranslatePoint(_mouse, element));
 
-    private IEnumerable<ChannelControl> Channels() => Descendants(_root).OfType<ChannelControl>();
+    private IEnumerable<IChannelDragTarget> Channels() => Descendants(_root).OfType<IChannelDragTarget>();
 
     /// <summary>Channels aren't inside each other, so there is no need to look further into one.</summary>
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
@@ -190,7 +194,7 @@ public sealed class DragController
         {
             var child = VisualTreeHelper.GetChild(parent, i);
             yield return child;
-            if (child is not ChannelControl)
+            if (child is not IChannelDragTarget)
             {
                 foreach (var nested in Descendants(child))
                 {

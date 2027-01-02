@@ -6,12 +6,9 @@ namespace PewPewBoomBoom.App.ViewModels;
 /// <summary>One column of the mixer.</summary>
 public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, MixerSettings>> edit) : ObservableObject
 {
-    private readonly List<Expected> _expected = [];
-    private ChannelView? _view;
-    private Func<ChannelView, ChannelView>? _preview;
+    private readonly ChannelProjection _projection = new();
     private DeviceView? _inUse;
     private double _volume;
-    private double? _pendingVolume;
     private bool _isMuted;
     private bool _isChoosing;
     private bool _isDropTarget;
@@ -51,7 +48,7 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
             {
                 Notify(nameof(VolumeText));
                 var volume = _volume / 100;
-                _pendingVolume = volume;
+                _projection.SetPendingVolume(volume);
                 edit(s => SettingsEditor.SetVolume(s, Id, volume));
             }
         }
@@ -86,22 +83,16 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     }
 
     /// <summary>The devices the channel may use, in their real order.</summary>
-    public IReadOnlyList<string> DeviceIds => [.. _view?.Devices.Where(d => d.IsEnabled).Select(d => d.Id) ?? []];
+    public IReadOnlyList<string> DeviceIds => [.. _projection.Effective?.Devices.Where(d => d.IsEnabled).Select(d => d.Id) ?? []];
 
     public void Update(ChannelView view)
     {
-        // Views made before a change are still on their way. Following them would make a dropped item jump back.
-        _expected.RemoveAll(e => e.IsApplied);
-        _view = _expected.Aggregate(view, (v, e) => e.Change(v));
+        var (_, acceptedVolume) = _projection.Update(view);
 
         // While the fader is moving, older levels are still on their way back. Following them would make it jump.
-        if (_pendingVolume is null || Math.Abs(_pendingVolume.Value - view.Volume) < 0.0001)
+        if (acceptedVolume is { } volume && Set(ref _volume, Math.Round(volume * 100), nameof(Volume)))
         {
-            _pendingVolume = null;
-            if (Set(ref _volume, Math.Round(view.Volume * 100), nameof(Volume)))
-            {
-                Notify(nameof(VolumeText));
-            }
+            Notify(nameof(VolumeText));
         }
 
         Set(ref _isMuted, view.IsMuted, nameof(IsMuted));
@@ -111,12 +102,12 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     /// <summary>Drops a device above or below another in this channel.</summary>
     public void MoveDevice(string deviceId, string targetId, bool below)
     {
-        if (_view?.Devices.Any(d => d.Id == targetId) != true)
+        if (_projection.Effective?.Devices.Any(d => d.Id == targetId) != true)
         {
             return;
         }
 
-        var before = Before(_view, deviceId, targetId, below);
+        var before = Before(_projection.Effective, deviceId, targetId, below);
         Change(v => ChannelViewEditor.MoveDevice(v, deviceId, before), s => SettingsEditor.MoveDevice(s, Id, deviceId, before));
     }
 
@@ -127,7 +118,7 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     /// <summary>Shows a change without making it. Null goes back to how things are.</summary>
     public void Preview(Func<ChannelView, ChannelView>? change)
     {
-        _preview = change;
+        _projection.Preview(change);
         Refresh();
     }
 
@@ -139,11 +130,9 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     /// <returns>Call this when the mixer makes the change. Any thread will do.</returns>
     public Action Expect(Func<ChannelView, ChannelView> change)
     {
-        var expected = new Expected(change);
-        _expected.Add(expected);
-        _view = _view is null ? null : change(_view);
+        var applied = _projection.Expect(change);
         Refresh();
-        return expected.Apply;
+        return applied;
     }
 
     /// <summary>Puts a device first, so the channel uses it whenever it is on.</summary>
@@ -182,36 +171,26 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
 
     private void Refresh()
     {
-        if (_view is not null)
+        if (_projection.Current is not { } view)
         {
-            var view = _preview?.Invoke(_view) ?? _view;
-            Sync(Devices, view.Devices.Where(d => d.IsEnabled));
-            Sync(OtherDevices, view.Devices.Where(d => !d.IsEnabled));
-            for (var i = 0; i < Devices.Count; i++)
-            {
-                Devices[i].Number = i + 1;
-            }
-
-            if (Set(ref _inUse, view.Devices.FirstOrDefault(d => d.IsInUse), nameof(DeviceName)))
-            {
-                Notify(nameof(DeviceFullName));
-            }
-
-            CollectionSync.Update(Apps, view.Apps, r => r.Key, a => a.Key, a => new AppRow(a, edit), (r, a) => r.Update(a));
+            return;
         }
+
+        Sync(Devices, view.Devices.Where(d => d.IsEnabled));
+        Sync(OtherDevices, view.Devices.Where(d => !d.IsEnabled));
+        for (var i = 0; i < Devices.Count; i++)
+        {
+            Devices[i].Number = i + 1;
+        }
+
+        if (Set(ref _inUse, view.Devices.FirstOrDefault(d => d.IsInUse), nameof(DeviceName)))
+        {
+            Notify(nameof(DeviceFullName));
+        }
+
+        CollectionSync.Update(Apps, view.Apps, r => r.Key, a => a.Key, a => new AppRow(a, edit), (r, a) => r.Update(a));
     }
 
     private void Sync(ObservableCollection<DeviceRow> rows, IEnumerable<DeviceView> devices) =>
         CollectionSync.Update(rows, [.. devices], r => r.Id, d => d.Id, d => new DeviceRow(Id, d, SetDeviceEnabled), (r, d) => r.Update(d));
-
-    private sealed class Expected(Func<ChannelView, ChannelView> change)
-    {
-        private volatile bool _isApplied;
-
-        public Func<ChannelView, ChannelView> Change { get; } = change;
-
-        public bool IsApplied => _isApplied;
-
-        public void Apply() => _isApplied = true;
-    }
 }

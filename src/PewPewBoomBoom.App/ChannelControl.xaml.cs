@@ -7,7 +7,7 @@ using PewPewBoomBoom.App.ViewModels;
 namespace PewPewBoomBoom.App;
 
 /// <summary>Draws one channel and passes presses on its rows to the <see cref="DragController"/>.</summary>
-public partial class ChannelControl : UserControl
+public partial class ChannelControl : UserControl, IChannelDragTarget
 {
     private (FrameworkElement Item, Point At, Action? Click)? _press;
 
@@ -23,7 +23,19 @@ public partial class ChannelControl : UserControl
         };
     }
 
-    private ChannelViewModel? Channel => DataContext as ChannelViewModel;
+    public ChannelViewModel? Channel => DataContext as ChannelViewModel;
+
+    public UIElement ColumnElement => this;
+
+    public UIElement DeviceMenuElement => DeviceMenu;
+
+    public ItemsControl DeviceListControl => DeviceList;
+
+    public ItemsControl AppListControl => AppList;
+
+    public ScrollViewer DeviceScrollerControl => DeviceScroller;
+
+    public void ReleaseDragCapture() => ReleaseMouseCapture();
 
     private DragController? Drags => (Window.GetWindow(this) as MainWindow)?.Drags;
 
