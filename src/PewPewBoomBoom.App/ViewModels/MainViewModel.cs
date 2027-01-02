@@ -13,20 +13,32 @@ public sealed class MainViewModel : ObservableObject
     private BalanceView? _balance;
     private IReadOnlyList<BatteryView> _batteries = [];
     private UpdateStatus _update = UpdateStatus.None;
+    private MixerView? _lastView;
 
-    public MainViewModel(Action<Func<MixerSettings, MixerSettings>> edit, IStartupRegistration startup, Action installUpdate, Action checkForUpdates, bool canCheckForUpdates)
+    public MainViewModel(
+        Action<Func<MixerSettings, MixerSettings>> edit,
+        IStartupRegistration startup,
+        Action installUpdate,
+        Action checkForUpdates,
+        bool canCheckForUpdates,
+        Func<bool, Task<EqElevationResult>>? runEqElevation = null,
+        Action? refreshEq = null,
+        Func<bool>? isEqInstalled = null)
     {
         _edit = edit;
         _startup = startup;
         InstallUpdate = new Command(installUpdate);
         CheckForUpdates = new Command(checkForUpdates);
         CanCheckForUpdates = canCheckForUpdates;
-        Channels = [.. Core.Channels.All.Select(id => new ChannelViewModel(id, edit))];
+        EqPanel = new EqPanelViewModel(edit, runEqElevation, refreshEq, isEqInstalled);
+        Channels = [.. Core.Channels.All.Select(id => new ChannelViewModel(id, edit, OpenEqForChannel))];
         foreach (var channel in Channels)
         {
             channel.PropertyChanged += (_, e) => CloseOthers(channel, e.PropertyName);
         }
     }
+
+    public EqPanelViewModel EqPanel { get; }
 
     public IReadOnlyList<ChannelViewModel> Channels { get; }
 
@@ -126,6 +138,7 @@ public sealed class MainViewModel : ObservableObject
 
     public void Update(MixerView view)
     {
+        _lastView = view;
         foreach (var channel in view.Channels)
         {
             Channels[(int)channel.Id].Update(channel);
@@ -141,6 +154,25 @@ public sealed class MainViewModel : ObservableObject
             Notify(nameof(IsBalanceActive));
             Notify(nameof(BalancePosition));
         }
+
+        EqPanel.Update(view);
+    }
+
+    private void OpenEqForChannel(ChannelId id)
+    {
+        if (!id.SupportsEq())
+        {
+            return;
+        }
+
+        foreach (var channel in Channels)
+        {
+            channel.IsChoosing = false;
+        }
+
+        var eqView = _lastView?.Channels.FirstOrDefault(c => c.Id == id)?.Eq
+            ?? new ChannelEqView(false, false, EqPresets.OffId, EqPresets.Off.Name, true, null, null, EqTilt.Neutral, EqPresets.DefaultCustomBands, EqPresets.DefaultCustomBands, 0);
+        EqPanel.Open(id, eqView);
     }
 
     /// <summary>Only one list of devices is open at a time.</summary>

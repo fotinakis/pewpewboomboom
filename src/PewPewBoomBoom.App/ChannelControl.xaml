@@ -124,7 +124,22 @@
         <RowDefinition Height="90" />
       </Grid.RowDefinitions>
 
-      <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="2,0,0,10" />
+      <DockPanel Margin="2,0,0,10">
+        <Button DockPanel.Dock="Right" Content="{Binding EqLabel}" Command="{Binding OpenEq}"
+                AutomationProperties.Name="{Binding EqButtonName}" VerticalAlignment="Center"
+                Visibility="{Binding SupportsEq, Converter={StaticResource VisibleWhen}}">
+          <Button.Style>
+            <Style TargetType="Button" BasedOn="{StaticResource EqPillButton}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsEqActive}" Value="True">
+                  <Setter Property="Tag" Value="Active" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Button.Style>
+        </Button>
+        <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+      </DockPanel>
 
       <ToggleButton x:Name="DeviceButton" Grid.Row="1" Height="52" Padding="11,4" HorizontalContentAlignment="Stretch" Style="{StaticResource FlatButton}" Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource LineBrush}" ToolTip="{Binding DeviceFullName}"
                     AutomationProperties.Name="{Binding DeviceButtonName}" IsChecked="{Binding IsChoosing}" Checked="OnMenuOpened" Unchecked="OnMenuClosed">

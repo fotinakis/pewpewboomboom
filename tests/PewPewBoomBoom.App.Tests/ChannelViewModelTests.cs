@@ -180,6 +180,9 @@ public class ChannelViewModelTests
     }
 
     [Fact]
-    public void Only_the_mic_takes_no_apps() =>
+    public void Only_the_mic_takes_no_apps_and_has_no_eq()
+    {
         Assert.Equal([ChannelId.Mic], Channels.All.Where(id => !new ChannelViewModel(id, _ => { }).AcceptsApps));
+        Assert.Equal([ChannelId.Mic], Channels.All.Where(id => !new ChannelViewModel(id, _ => { }).SupportsEq));
+    }
 }

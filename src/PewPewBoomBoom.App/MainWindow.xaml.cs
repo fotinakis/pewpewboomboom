@@ -103,10 +103,30 @@ public partial class MainWindow : Window
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && Drags.IsHolding)
+        if (e.Key == Key.Escape)
         {
-            Drags.Cancel();
-            e.Handled = true;
+            if (DataContext is MainViewModel vm)
+            {
+                if (vm.EqPanel.IsConfirmingElevation)
+                {
+                    vm.EqPanel.CancelElevation.Execute(null);
+                    e.Handled = true;
+                    return;
+                }
+
+                if (vm.EqPanel.IsOpen)
+                {
+                    vm.EqPanel.IsOpen = false;
+                    e.Handled = true;
+                    return;
+                }
+            }
+
+            if (Drags.IsHolding)
+            {
+                Drags.Cancel();
+                e.Handled = true;
+            }
         }
 
         base.OnPreviewKeyDown(e);

@@ -21,6 +21,7 @@
           <ContextMenu>
             <MenuItem Header="Start with Windows" IsCheckable="True" IsChecked="{Binding StartWithWindows}" />
             <MenuItem Header="Aux" IsCheckable="True" IsChecked="{Binding ShowAux}" />
+            <MenuItem Header="Disable EQ" Command="{Binding EqPanel.RequestDisableEq}" Visibility="{Binding EqPanel.IsEqInstalled, Converter={StaticResource VisibleWhen}}" />
             <MenuItem Header="Check for updates" Command="{Binding CheckForUpdates}" Visibility="{Binding CanCheckForUpdates, Converter={StaticResource VisibleWhen}}" />
             <MenuItem Header="Quit" Click="OnQuitClick" />
           </ContextMenu>
@@ -124,5 +125,8 @@
 
     <!-- What the user is dragging is drawn here, above everything else. -->
     <Canvas x:Name="DragLayer" Grid.RowSpan="3" Panel.ZIndex="2" IsHitTestVisible="False" />
+
+    <!-- Inline EQ overlay and pre-UAC confirmation dialog. -->
+    <local:EqPanel Grid.RowSpan="3" Panel.ZIndex="10" Margin="-16,-10,-16,-16" DataContext="{Binding EqPanel}" />
   </Grid>
 </Window>

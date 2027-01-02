@@ -114,6 +114,95 @@
     </Setter>
   </Style>
 
+  <Style x:Key="EqPillButton" TargetType="ButtonBase" BasedOn="{StaticResource FlatButton}">
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource QuietBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="9,3" />
+    <Style.Triggers>
+      <Trigger Property="Tag" Value="Active">
+        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False">
+        <Setter Property="Opacity" Value="0.5" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style x:Key="EqToggle" TargetType="ToggleButton" BasedOn="{StaticResource FlatButton}">
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="Padding" Value="12,5" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="Body" CornerRadius="6" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Body" Property="Background" Value="{StaticResource HoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Body" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+              <Setter TargetName="Body" Property="Background" Value="#2D2A1A" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="HorizontalFaderPart" TargetType="RepeatButton">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RepeatButton">
+          <Border Background="Transparent">
+            <Border Height="4" CornerRadius="2" VerticalAlignment="Center" Background="{TemplateBinding Background}" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="HorizontalSlider" TargetType="Slider">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Minimum" Value="-6" />
+    <Setter Property="Maximum" Value="6" />
+    <Setter Property="SmallChange" Value="0.5" />
+    <Setter Property="LargeChange" Value="1" />
+    <Setter Property="TickFrequency" Value="0.5" />
+    <Setter Property="IsSnapToTickEnabled" Value="True" />
+    <Setter Property="IsMoveToPointEnabled" Value="True" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Slider">
+          <Track x:Name="PART_Track" Height="22" Orientation="Horizontal">
+            <Track.DecreaseRepeatButton>
+              <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource HorizontalFaderPart}" Background="{StaticResource AccentBrush}" />
+            </Track.DecreaseRepeatButton>
+            <Track.IncreaseRepeatButton>
+              <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource HorizontalFaderPart}" Background="{StaticResource RaisedBrush}" />
+            </Track.IncreaseRepeatButton>
+            <Track.Thumb>
+              <Thumb Width="14" Height="14" Cursor="SizeWE" Focusable="False">
+                <Thumb.Template>
+                  <ControlTemplate TargetType="Thumb">
+                    <Ellipse Width="14" Height="14" Fill="{StaticResource TextBrush}" />
+                  </ControlTemplate>
+                </Thumb.Template>
+              </Thumb>
+            </Track.Thumb>
+          </Track>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="FaderPart" TargetType="RepeatButton">
     <Setter Property="Focusable" Value="False" />
     <Setter Property="IsTabStop" Value="False" />

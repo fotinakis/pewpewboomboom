@@ -4,7 +4,7 @@ using PewPewBoomBoom.Core;
 namespace PewPewBoomBoom.App.ViewModels;
 
 /// <summary>One column of the mixer.</summary>
-public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, MixerSettings>> edit) : ObservableObject
+public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, MixerSettings>> edit, Action<ChannelId>? openEq = null) : ObservableObject
 {
     private readonly ChannelProjection _projection = new();
     private DeviceView? _inUse;
@@ -12,6 +12,8 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
     private bool _isMuted;
     private bool _isChoosing;
     private bool _isDropTarget;
+    private bool _isEqActive;
+    private string _eqLabel = "EQ";
 
     public ChannelId Id { get; } = id;
 
@@ -23,7 +25,25 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
 
     public string MuteName => $"Mute {Name}";
 
+    public string EqButtonName => $"{Name} EQ";
+
     public bool AcceptsApps => Id != ChannelId.Mic;
+
+    public bool SupportsEq => Id.SupportsEq();
+
+    public bool IsEqActive
+    {
+        get => _isEqActive;
+        private set => Set(ref _isEqActive, value);
+    }
+
+    public string EqLabel
+    {
+        get => _eqLabel;
+        private set => Set(ref _eqLabel, value);
+    }
+
+    public Command OpenEq { get; } = new(() => openEq?.Invoke(id));
 
     /// <summary>The devices the channel may use, most preferred first.</summary>
     public ObservableCollection<DeviceRow> Devices { get; } = [];
@@ -96,6 +116,19 @@ public sealed class ChannelViewModel(ChannelId id, Action<Func<MixerSettings, Mi
         }
 
         Set(ref _isMuted, view.IsMuted, nameof(IsMuted));
+        if (view.Eq is { } eq)
+        {
+            IsEqActive = eq.IsActive;
+            EqLabel = eq.IsActive && !string.Equals(eq.PresetId, EqPresets.OffId, StringComparison.OrdinalIgnoreCase)
+                ? eq.PresetName
+                : "EQ";
+        }
+        else
+        {
+            IsEqActive = false;
+            EqLabel = "EQ";
+        }
+
         Refresh();
     }
 

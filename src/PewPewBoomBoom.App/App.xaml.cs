@@ -81,7 +81,14 @@ public partial class App : Application
             startup,
             () => _ = _coordinator.RunUpdateActionAsync(updates.InstallAsync, RequestShutdown, log.Write),
             () => _ = updates.CheckNowAsync(Task.Delay, _coordinator.Closing),
-            canCheckForUpdates: _setup.IsInstalled);
+            canCheckForUpdates: _setup.IsInstalled,
+            runEqElevation: enable => EqElevation.RunElevatedAsync(enable, _coordinator.Closing),
+            refreshEq: () =>
+            {
+                eq.RefreshInstallStatus();
+                host.Post(_ => { });
+            },
+            isEqInstalled: () => ApoInstaller.InspectStatus().IsReady);
         viewModel.ShowUpdate(updates.Status);
         updates.Changed += status => Dispatcher.BeginInvoke(() => viewModel.ShowUpdate(status));
         _window = new MainWindow(viewModel, new JsonWindowPlaceStore(options.WindowPath, log.Write));
