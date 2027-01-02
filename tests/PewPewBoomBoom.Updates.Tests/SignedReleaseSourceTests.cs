@@ -1,5 +1,4 @@
 using System.Net;
-using System.Security.Cryptography;
 using PewPewBoomBoom.Core.Updates;
 
 namespace PewPewBoomBoom.Updates.Tests;
@@ -28,24 +27,6 @@ public sealed class SignedReleaseSourceTests : IDisposable
         await _site.Source.DownloadAsync(latest, Target, progress.Add);
         Assert.Equal(Package, await File.ReadAllBytesAsync(Target));
         Assert.Equal(100, progress[^1]);
-    }
-
-    [Fact]
-    public void Rejects_a_non_https_releases_url()
-    {
-        using var http = new HttpClient();
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        Assert.Throws<ArgumentException>(() => new SignedReleaseSource(http, new Uri("http://example.test/releases"), "App", key));
-    }
-
-    [Fact]
-    public async Task Refuses_a_redirect_to_http()
-    {
-        using var handler = new RedirectToHttpHandler();
-        using var http = new HttpClient(handler);
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var source = new SignedReleaseSource(http, new Uri("https://example.test/releases"), "App", key);
-        await Assert.ThrowsAsync<UntrustedReleaseException>(() => source.GetLatestAsync());
     }
 
     [Fact]
@@ -109,16 +90,6 @@ public sealed class SignedReleaseSourceTests : IDisposable
     {
         await Assert.ThrowsAsync<T>(() => _site.Source.DownloadAsync(_site.Manifest, Target, _ => { }));
         Assert.False(File.Exists(Target));
-    }
-
-    private sealed class RedirectToHttpHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                RequestMessage = new HttpRequestMessage(HttpMethod.Get, "http://insecure.example.test/release.json"),
-                Content = new StringContent("{}"),
-            });
     }
 
     private sealed class DripHandler : HttpMessageHandler

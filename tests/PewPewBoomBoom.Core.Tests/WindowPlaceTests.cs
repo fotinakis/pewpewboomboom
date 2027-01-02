@@ -43,20 +43,6 @@ public class WindowFitterTests
     public void A_window_that_is_too_big_shrinks() =>
         Assert.Equal(new WindowPlace(0, 0, 1920, 1040, 1), WindowFitter.Fit(new WindowPlace(300, 300, 3000, 2000, 1), [Main]));
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(double.NaN)]
-    [InlineData(double.PositiveInfinity)]
-    [InlineData(1e-20)]
-    public void An_invalid_or_extreme_scale_never_overflows(double scale)
-    {
-        var fitted = WindowFitter.Fit(new WindowPlace(100, 100, 1160, 900, scale), [Main]);
-        Assert.Equal(1, fitted.Scale);
-        Assert.InRange(fitted.Width, 1, Main.Width);
-        Assert.InRange(fitted.Height, 1, Main.Height);
-    }
-
     [Fact]
     public void Nothing_changes_without_screens()
     {

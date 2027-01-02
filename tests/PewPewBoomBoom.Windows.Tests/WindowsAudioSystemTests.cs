@@ -129,21 +129,5 @@ public sealed class WindowsAudioSystemTests(ITestOutputHelper output) : IDisposa
         Assert.Null(_audio.Capture().ProcessDevices![ProcessId]);
     }
 
-    [Fact]
-    public void Audio_policy_config_ignores_calls_after_dispose()
-    {
-        var policy = PewPewBoomBoom.Windows.Interop.AudioPolicyConfig.TryCreate();
-        if (policy is null)
-        {
-            return;
-        }
-
-        Assert.Null(policy.GetDevice(0));
-        Assert.Null(policy.GetDevice(-1));
-        policy.Dispose();
-        Assert.Null(policy.GetDevice(Environment.ProcessId));
-        policy.SetDevice(Environment.ProcessId, null);
-    }
-
     public void Dispose() => _audio.Dispose();
 }

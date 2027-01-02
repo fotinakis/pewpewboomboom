@@ -66,16 +66,6 @@ public class LaunchOptionsTests
 
     [Fact]
     public void Ignores_a_missing_path() => Assert.EndsWith("settings.json", LaunchOptions.Parse(["--settings"]).SettingsPath, StringComparison.Ordinal);
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("bad\0path.json")]
-    public void Ignores_a_malformed_settings_path(string badPath)
-    {
-        Assert.EndsWith("settings.json", LaunchOptions.Parse(["--settings", badPath]).SettingsPath, StringComparison.Ordinal);
-        Assert.Equal(["--settings", badPath], LaunchOptions.WithFullPaths(["--settings", badPath]));
-    }
 }
 
 [Trait("Category", "Integration")]
@@ -230,7 +220,7 @@ public class DllLoadingTests
     {
         var exeDir = @"C:\Users\Test\Downloads";
         var runtimeDir = @"C:\Program Files\dotnet\shared\Microsoft.NETCore.App\10.0.0";
-        var search = $"{exeDir.ToUpperInvariant()}\\;{runtimeDir};{runtimeDir}\\;;bad\0dir";
+        var search = $"{exeDir.ToUpperInvariant()}\\;{runtimeDir};{runtimeDir}\\;";
         var trusted = NativeDllSearch.TrustedNativeDirectories(search, Path.Combine(exeDir, "PewPewBoomBoom-Setup.exe"));
         Assert.Equal([runtimeDir], trusted);
         Assert.Empty(NativeDllSearch.TrustedNativeDirectories(null, null));

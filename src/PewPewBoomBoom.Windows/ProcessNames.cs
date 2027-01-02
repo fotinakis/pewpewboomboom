@@ -7,7 +7,6 @@ namespace PewPewBoomBoom.Windows;
 internal sealed unsafe partial class ProcessNames
 {
     private const int QueryLimitedInformation = 0x1000;
-    private const int ErrorInsufficientBuffer = 122;
     private readonly Dictionary<int, (long Created, string Key, string Name, string Path)> _cache = [];
 
     public (string? Key, string Name, string? Path) Get(int processId)
@@ -62,26 +61,11 @@ internal sealed unsafe partial class ProcessNames
 
     private static string? QueryPath(IntPtr handle)
     {
-        Span<char> small = stackalloc char[1024];
-        var length = small.Length;
-        fixed (char* buffer = small)
+        Span<char> path = stackalloc char[1024];
+        var length = path.Length;
+        fixed (char* buffer = path)
         {
-            if (QueryFullProcessImageName(handle, 0, buffer, ref length))
-            {
-                return new string(small[..length]);
-            }
-        }
-
-        if (Marshal.GetLastWin32Error() != ErrorInsufficientBuffer)
-        {
-            return null;
-        }
-
-        var large = new char[32768];
-        length = large.Length;
-        fixed (char* buffer = large)
-        {
-            return QueryFullProcessImageName(handle, 0, buffer, ref length) ? new string(large, 0, length) : null;
+            return QueryFullProcessImageName(handle, 0, buffer, ref length) ? new string(path[..length]) : null;
         }
     }
 
@@ -106,7 +90,7 @@ internal sealed unsafe partial class ProcessNames
     [LibraryImport("kernel32.dll")]
     private static partial IntPtr OpenProcess(int access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int processId);
 
-    [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true)]
+    [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool QueryFullProcessImageName(IntPtr process, int flags, char* path, ref int length);
 

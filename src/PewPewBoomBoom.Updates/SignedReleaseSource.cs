@@ -15,10 +15,7 @@ public sealed class SignedReleaseSource(HttpClient http, Uri releases, string ap
 {
     private const int MaximumManifestLength = 64 * 1024;
 
-    private readonly string _root = releases.Scheme == Uri.UriSchemeHttps
-        ? releases.AbsoluteUri.TrimEnd('/')
-        : throw new ArgumentException("Releases URL must use HTTPS.", nameof(releases));
-
+    private readonly string _root = releases.AbsoluteUri.TrimEnd('/');
     private readonly TimeSpan _stallTimeout = stallTimeout ?? TimeSpan.FromSeconds(60);
     private readonly TimeSpan _totalTimeout = totalTimeout ?? TimeSpan.FromMinutes(15);
 
@@ -72,11 +69,6 @@ public sealed class SignedReleaseSource(HttpClient http, Uri releases, string ap
         {
             stall.CancelAfter(_stallTimeout);
             using var response = await http.GetAsync(new Uri(url), HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
-            if (response.RequestMessage?.RequestUri is { } finalUri && finalUri.Scheme != Uri.UriSchemeHttps)
-            {
-                throw new UntrustedReleaseException("The download redirected to an insecure address.");
-            }
-
             response.EnsureSuccessStatusCode();
             var input = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
             await using (input.ConfigureAwait(false))

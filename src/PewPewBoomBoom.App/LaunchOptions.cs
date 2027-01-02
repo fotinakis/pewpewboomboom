@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 
@@ -65,7 +64,7 @@ public sealed record LaunchOptions(string SettingsPath, WindowStart Window, stri
 
     /// <summary>The same arguments for a program that starts in another folder.</summary>
     public static IReadOnlyList<string> WithFullPaths(IReadOnlyList<string> arguments) =>
-        [.. arguments.Select((a, i) => i > 0 && arguments[i - 1] == SettingsArgument && TryFullPath(a, out var full) ? full : a)];
+        [.. arguments.Select((a, i) => i > 0 && arguments[i - 1] == SettingsArgument ? Path.GetFullPath(a) : a)];
 
     public static LaunchOptions Parse(IReadOnlyList<string> arguments)
     {
@@ -74,9 +73,9 @@ public sealed record LaunchOptions(string SettingsPath, WindowStart Window, stri
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PewPewBoomBoom", "settings.json");
         for (var i = 0; i < arguments.Count - 1; i++)
         {
-            if (arguments[i] == SettingsArgument && TryFullPath(arguments[i + 1], out var parsed))
+            if (arguments[i] == SettingsArgument)
             {
-                path = parsed;
+                path = Path.GetFullPath(arguments[i + 1]);
             }
             else if (arguments[i] == StartedArgument)
             {
@@ -93,24 +92,5 @@ public sealed record LaunchOptions(string SettingsPath, WindowStart Window, stri
             : arguments.Contains(MinimizedArgument) ? WindowStart.Minimized
             : WindowStart.Open;
         return new LaunchOptions(path, window, started, arguments.Contains(UpdateFailedArgument), frontAfter);
-    }
-
-    private static bool TryFullPath(string candidate, [NotNullWhen(true)] out string? fullPath)
-    {
-        fullPath = null;
-        if (string.IsNullOrWhiteSpace(candidate))
-        {
-            return false;
-        }
-
-        try
-        {
-            fullPath = Path.GetFullPath(candidate);
-            return true;
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return false;
-        }
     }
 }

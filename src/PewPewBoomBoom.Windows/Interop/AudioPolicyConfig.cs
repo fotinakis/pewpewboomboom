@@ -52,11 +52,6 @@ internal sealed unsafe partial class AudioPolicyConfig : IDisposable
 
     public string? GetDevice(int processId)
     {
-        if (_factory == 0 || processId <= 0)
-        {
-            return null;
-        }
-
         IntPtr value = 0;
         var get = (delegate* unmanaged[Stdcall]<IntPtr, uint, int, int, IntPtr*, int>)(*(void***)_factory)[GetSlot];
         if (get(_factory, (uint)processId, 0, 1, &value) < 0 || value == 0)
@@ -66,13 +61,7 @@ internal sealed unsafe partial class AudioPolicyConfig : IDisposable
 
         try
         {
-            var raw = WindowsGetStringRawBuffer(value, out var length);
-            if (raw is null || length == 0 || length > int.MaxValue)
-            {
-                return null;
-            }
-
-            var text = new string(raw, 0, (int)length);
+            var text = new string(WindowsGetStringRawBuffer(value, out var length), 0, (int)length);
             return text.StartsWith(DevicePrefix, StringComparison.OrdinalIgnoreCase) && text.LastIndexOf('#') is var end && end > DevicePrefix.Length
                 ? text[DevicePrefix.Length..end]
                 : null;
@@ -85,11 +74,6 @@ internal sealed unsafe partial class AudioPolicyConfig : IDisposable
 
     public void SetDevice(int processId, string? deviceId)
     {
-        if (_factory == 0 || processId <= 0)
-        {
-            return;
-        }
-
         var value = deviceId is null ? 0 : CreateString(DevicePrefix + deviceId + RenderSuffix);
         try
         {

@@ -19,11 +19,6 @@ public sealed unsafe class WindowsBatterySource : IBatterySource
         Marshal.ThrowExceptionForHR(DeviceQuery.DevGetObjects(DeviceQuery.Devices, 0, 2, wanted, 1, &hasBattery, out var count, out var devices));
         try
         {
-            if (devices is null || count <= 0)
-            {
-                return [];
-            }
-
             var readings = new List<BatteryReading>();
             foreach (ref readonly var device in new ReadOnlySpan<DeviceQuery.Device>(devices, count))
             {
@@ -37,20 +32,12 @@ public sealed unsafe class WindowsBatterySource : IBatterySource
         }
         finally
         {
-            if (devices is not null)
-            {
-                DeviceQuery.DevFreeObjects(count, devices);
-            }
+            DeviceQuery.DevFreeObjects(count, devices);
         }
     }
 
     private static BatteryReading? ReadingOf(in DeviceQuery.Device device)
     {
-        if (device.Properties is null || device.PropertyCount <= 0)
-        {
-            return null;
-        }
-
         Guid? container = null;
         int? percent = null;
         foreach (ref readonly var property in new ReadOnlySpan<DeviceQuery.Property>(device.Properties, device.PropertyCount))
