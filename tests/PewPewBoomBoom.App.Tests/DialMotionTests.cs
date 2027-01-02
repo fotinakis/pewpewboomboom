@@ -5,6 +5,7 @@ using static PewPewBoomBoom.App.Tests.MainWindowTests;
 
 namespace PewPewBoomBoom.App.Tests;
 
+[Trait("Category", "Integration")]
 public class DialMotionTests
 {
     private static void WaitFor(ProgressBar dial, double value)

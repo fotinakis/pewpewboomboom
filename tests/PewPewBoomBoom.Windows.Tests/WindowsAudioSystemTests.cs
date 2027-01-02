@@ -6,6 +6,7 @@ using Xunit.Abstractions;
 namespace PewPewBoomBoom.Tests;
 
 /// <summary>Checks the adapter against the real Windows audio of this PC. Without sound devices there is nothing to check.</summary>
+[Trait("Category", "Integration")]
 public sealed class WindowsAudioSystemTests(ITestOutputHelper output) : IDisposable
 {
     private readonly WindowsAudioSystem _audio = new();

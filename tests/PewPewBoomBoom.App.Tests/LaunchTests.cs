@@ -78,6 +78,7 @@ public class LaunchOptionsTests
     }
 }
 
+[Trait("Category", "Integration")]
 public class StartupRegistrationTests
 {
     [Fact]
@@ -128,6 +129,7 @@ public class StartupRegistrationTests
     }
 }
 
+[Trait("Category", "Integration")]
 public class SingleInstanceTests
 {
     [Fact]
@@ -147,6 +149,7 @@ public class SingleInstanceTests
     }
 }
 
+[Trait("Category", "Integration")]
 public class StoppingTests
 {
     private readonly string _name = $"PewPewBoomBoom-{Guid.NewGuid():N}";
@@ -204,7 +207,7 @@ public class AppIdentityTests
         Assert.Equal("PewPewBoomBoom", identity.Id);
         Assert.Equal("https://github.com/fotinakis/pewpewboomboom/releases", identity.Releases.AbsoluteUri);
         Assert.False(identity.IsRelease);
-        Assert.EndsWith(@"\AppData\Local\Programs\PewPewBoomBoom", identity.InstallPath, StringComparison.Ordinal);
+        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "PewPewBoomBoom"), identity.InstallPath);
         Assert.DoesNotContain("PRIVATE", identity.ReleaseKey, StringComparison.Ordinal);
         using var key = identity.OpenReleaseKey();
         Assert.Equal(256, key.KeySize);
@@ -264,6 +267,7 @@ public class DragMathTests
     }
 }
 
+[Trait("Category", "Integration")]
 public class TrayIconTests
 {
     [Fact]

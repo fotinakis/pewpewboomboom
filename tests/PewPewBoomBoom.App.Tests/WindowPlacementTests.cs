@@ -5,6 +5,7 @@ using System.Windows.Interop;
 
 namespace PewPewBoomBoom.App.Tests;
 
+[Trait("Category", "Integration")]
 public class WindowPlacementTests
 {
     private static Window Open()

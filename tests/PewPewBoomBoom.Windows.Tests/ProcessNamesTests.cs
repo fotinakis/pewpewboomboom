@@ -3,6 +3,7 @@ using PewPewBoomBoom.Windows;
 
 namespace PewPewBoomBoom.Tests;
 
+[Trait("Category", "Integration")]
 public class ProcessNamesTests
 {
     [Fact]

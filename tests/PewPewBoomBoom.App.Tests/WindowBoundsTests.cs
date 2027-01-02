@@ -5,6 +5,7 @@ using PewPewBoomBoom.Core;
 namespace PewPewBoomBoom.App.Tests;
 
 /// <summary>Opens the real window at real spots, on the desktop that nobody sees.</summary>
+[Trait("Category", "Integration")]
 public class WindowBoundsTests
 {
     private sealed class FakePlaces(WindowPlace? place = null) : IWindowPlaceStore

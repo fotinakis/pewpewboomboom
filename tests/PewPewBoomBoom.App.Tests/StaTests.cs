@@ -1,5 +1,6 @@
 namespace PewPewBoomBoom.App.Tests;
 
+[Trait("Category", "Integration")]
 public class StaTests
 {
     [Fact]

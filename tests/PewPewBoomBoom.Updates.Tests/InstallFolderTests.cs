@@ -1,5 +1,6 @@
 namespace PewPewBoomBoom.Updates.Tests;
 
+[Trait("Category", "Integration")]
 public sealed class InstallFolderTests : IDisposable
 {
     // Real programs, told apart by what is added at the end. The version stays readable.

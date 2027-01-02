@@ -6,6 +6,7 @@ using Xunit.Abstractions;
 namespace PewPewBoomBoom.Tests;
 
 /// <summary>Asks the real Windows. Without Bluetooth devices the list is empty.</summary>
+[Trait("Category", "Integration")]
 public class WindowsBatterySourceTests(ITestOutputHelper output)
 {
     [Fact]

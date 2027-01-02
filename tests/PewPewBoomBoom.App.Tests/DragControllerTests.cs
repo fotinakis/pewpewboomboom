@@ -8,6 +8,7 @@ using static PewPewBoomBoom.App.Tests.MainWindowTests;
 namespace PewPewBoomBoom.App.Tests;
 
 /// <summary>Drags across the real window, without a mouse.</summary>
+[Trait("Category", "Integration")]
 public class DragControllerTests
 {
     private static readonly Point Grab = new(12, 10);

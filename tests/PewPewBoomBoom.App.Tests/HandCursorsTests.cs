@@ -4,6 +4,7 @@ using static PewPewBoomBoom.App.Tests.MainWindowTests;
 
 namespace PewPewBoomBoom.App.Tests;
 
+[Trait("Category", "Integration")]
 public class HandCursorsTests
 {
     [Fact]

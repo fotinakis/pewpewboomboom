@@ -6,6 +6,7 @@ namespace PewPewBoomBoom.Tests;
 public class HidHeadsetPortFinderTests
 {
     [Fact]
+    [Trait("Category", "Integration")]
     public async Task Real_headset_answers_a_status_request()
     {
         using var port = new HidHeadsetPortFinder().Open();

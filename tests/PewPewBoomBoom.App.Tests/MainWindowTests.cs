@@ -17,6 +17,7 @@ namespace PewPewBoomBoom.App.Tests;
 /// <summary>
 /// Draws the real window off screen. Set PEWPEW_SCREENSHOTS to a folder to keep the pictures.
 /// </summary>
+[Trait("Category", "Integration")]
 public class MainWindowTests
 {
     private static readonly DeviceView[] Outputs =

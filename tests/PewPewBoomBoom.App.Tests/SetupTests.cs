@@ -10,6 +10,7 @@ using PewPewBoomBoom.Updates;
 
 namespace PewPewBoomBoom.App.Tests;
 
+[Trait("Category", "Integration")]
 public class SignaledProcessTests
 {
     private static readonly string PowerShell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -54,6 +55,7 @@ public class SignaledProcessTests
     }
 }
 
+[Trait("Category", "Integration")]
 public class UpdateStarterTests
 {
     [Fact]
@@ -64,6 +66,7 @@ public class UpdateStarterTests
     }
 }
 
+[Trait("Category", "Integration")]
 public sealed class AppRegistrationTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("ppbb-");
@@ -162,6 +165,7 @@ public sealed class AppRegistrationTests : IDisposable
     }
 }
 
+[Trait("Category", "Integration")]
 public class SetupWindowTests
 {
     [Theory]
@@ -208,6 +212,7 @@ public class SetupWindowTests
     });
 }
 
+[Trait("Category", "Integration")]
 public sealed class SetupProgramTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("ppbb-");

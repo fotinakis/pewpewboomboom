@@ -18,6 +18,12 @@ Only one copy runs at a time, so quit an installed one first. Settings and the e
 dotnet test
 ```
 
+Tests that use Windows desktops, the registry, hard links or real hardware are tagged with `Category=Integration`. Run only the fast pure unit tests with:
+
+```powershell
+dotnet test --filter "Category!=Integration"
+```
+
 Some tests use the PC's real sound devices. They play silence. Window tests run out of sight and don't take the keyboard. Tests of a real headset pass without checking anything when none is plugged in.
 
 Set `PEWPEW_SCREENSHOTS` to a folder to keep pictures of the window from the tests. `readme.png` is the one in the README, saved as `docs/mixer.png`. It shows sample devices and apps.
