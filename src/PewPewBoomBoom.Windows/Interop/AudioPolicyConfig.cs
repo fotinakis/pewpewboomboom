@@ -6,7 +6,7 @@ namespace PewPewBoomBoom.Windows.Interop;
 /// The per-app output choice behind Windows' own Volume Mixer page. Microsoft doesn't document it, so everything
 /// that depends on it is here. The rest of the app works when it is missing.
 /// </summary>
-internal sealed unsafe class AudioPolicyConfig : IDisposable
+internal sealed unsafe partial class AudioPolicyConfig : IDisposable
 {
     private const string ClassName = "Windows.Media.Internal.AudioPolicyConfig";
     private const string DevicePrefix = @"\\?\SWD#MMDEVAPI#";
@@ -121,15 +121,15 @@ internal sealed unsafe class AudioPolicyConfig : IDisposable
         return value;
     }
 
-    [DllImport("combase.dll")]
-    private static extern int RoGetActivationFactory(IntPtr className, in Guid interfaceId, out IntPtr factory);
+    [LibraryImport("combase.dll")]
+    private static partial int RoGetActivationFactory(IntPtr className, in Guid interfaceId, out IntPtr factory);
 
-    [DllImport("combase.dll", CharSet = CharSet.Unicode)]
-    private static extern int WindowsCreateString(string text, uint length, out IntPtr value);
+    [LibraryImport("combase.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int WindowsCreateString(string text, uint length, out IntPtr value);
 
-    [DllImport("combase.dll")]
-    private static extern int WindowsDeleteString(IntPtr value);
+    [LibraryImport("combase.dll")]
+    private static partial int WindowsDeleteString(IntPtr value);
 
-    [DllImport("combase.dll")]
-    private static extern char* WindowsGetStringRawBuffer(IntPtr value, out uint length);
+    [LibraryImport("combase.dll")]
+    private static partial char* WindowsGetStringRawBuffer(IntPtr value, out uint length);
 }

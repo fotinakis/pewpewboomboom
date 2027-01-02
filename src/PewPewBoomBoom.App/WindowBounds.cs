@@ -9,7 +9,7 @@ namespace PewPewBoomBoom.App;
 /// Reads and sets where a window is through Windows itself. WPF's own units change with the scaling of the screen, so
 /// they can't name a spot on a desktop with several.
 /// </summary>
-public static class WindowBounds
+public static partial class WindowBounds
 {
     private const uint NoZOrder = 0x4;
     private const uint NoActivate = 0x10;
@@ -168,56 +168,56 @@ public static class WindowBounds
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool EnumDisplayMonitors(nint context, nint clip, MonitorCallback callback, nint data);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
+    private static partial bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
 
-    [DllImport("shcore.dll")]
-    private static extern int GetDpiForMonitor(nint monitor, int kind, out uint x, out uint y);
+    [LibraryImport("shcore.dll")]
+    private static partial int GetDpiForMonitor(nint monitor, int kind, out uint x, out uint y);
 
-    [DllImport("user32.dll")]
-    private static extern nint MonitorFromWindow(nint window, uint otherwise);
+    [LibraryImport("user32.dll")]
+    private static partial nint MonitorFromWindow(nint window, uint otherwise);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsIconic(nint window);
+    private static partial bool IsIconic(nint window);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsZoomed(nint window);
+    private static partial bool IsZoomed(nint window);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetWindowRect(nint window, out Rectangle bounds);
+    private static partial bool GetWindowRect(nint window, out Rectangle bounds);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetWindowPlacement(nint window, ref Placement placement);
+    private static partial bool GetWindowPlacement(nint window, ref Placement placement);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetWindowPlacement(nint window, ref Placement placement);
+    private static partial bool SetWindowPlacement(nint window, ref Placement placement);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ShowWindow(nint window, int command);
+    private static partial bool ShowWindow(nint window, int command);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern nint SetWindowsHookExW(int kind, HookCallback callback, nint module, uint thread);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool UnhookWindowsHookEx(nint hook);
+    private static partial bool UnhookWindowsHookEx(nint hook);
 
-    [DllImport("user32.dll")]
-    private static extern nint CallNextHookEx(nint hook, int code, nint wParam, nint lParam);
+    [LibraryImport("user32.dll")]
+    private static partial nint CallNextHookEx(nint hook, int code, nint wParam, nint lParam);
 
-    [DllImport("kernel32.dll")]
-    private static extern uint GetCurrentThreadId();
+    [LibraryImport("kernel32.dll")]
+    private static partial uint GetCurrentThreadId();
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Rectangle

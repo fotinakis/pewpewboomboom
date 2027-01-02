@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace PewPewBoomBoom.App;
 
 /// <summary>Lets one copy run at a time. Starting another one shows the first, and setup can ask it to quit.</summary>
-public sealed class SingleInstance : IDisposable
+public sealed partial class SingleInstance : IDisposable
 {
     private const int AnyProcess = -1;
 
@@ -97,6 +97,7 @@ public sealed class SingleInstance : IDisposable
 
     private static string QuitName(string name) => $@"Local\{name}.quit";
 
-    [DllImport("user32.dll")]
-    private static extern bool AllowSetForegroundWindow(int processId);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AllowSetForegroundWindow(int processId);
 }

@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace PewPewBoomBoom.Windows;
 
 /// <summary>Finds an app's identity, display name and location from a process id, and remembers the answer.</summary>
-internal sealed class ProcessNames
+internal sealed unsafe partial class ProcessNames
 {
     private const int QueryLimitedInformation = 0x1000;
     private const int ErrorInsufficientBuffer = 122;
@@ -62,11 +62,14 @@ internal sealed class ProcessNames
 
     private static string? QueryPath(IntPtr handle)
     {
-        var path = new char[1024];
-        var length = path.Length;
-        if (QueryFullProcessImageName(handle, 0, path, ref length))
+        Span<char> small = stackalloc char[1024];
+        var length = small.Length;
+        fixed (char* buffer = small)
         {
-            return new string(path, 0, length);
+            if (QueryFullProcessImageName(handle, 0, buffer, ref length))
+            {
+                return new string(small[..length]);
+            }
         }
 
         if (Marshal.GetLastWin32Error() != ErrorInsufficientBuffer)
@@ -74,9 +77,12 @@ internal sealed class ProcessNames
             return null;
         }
 
-        path = new char[32768];
-        length = path.Length;
-        return QueryFullProcessImageName(handle, 0, path, ref length) ? new string(path, 0, length) : null;
+        var large = new char[32768];
+        length = large.Length;
+        fixed (char* buffer = large)
+        {
+            return QueryFullProcessImageName(handle, 0, buffer, ref length) ? new string(large, 0, length) : null;
+        }
     }
 
     private static string DisplayName(string file)
@@ -97,16 +103,18 @@ internal sealed class ProcessNames
         return Path.GetFileNameWithoutExtension(file);
     }
 
-    [DllImport("kernel32.dll")]
-    private static extern IntPtr OpenProcess(int access, bool inherit, int processId);
+    [LibraryImport("kernel32.dll")]
+    private static partial IntPtr OpenProcess(int access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int processId);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "QueryFullProcessImageNameW", SetLastError = true)]
-    private static extern bool QueryFullProcessImageName(IntPtr process, int flags, [Out] char[] path, ref int length);
-
-    [DllImport("kernel32.dll")]
+    [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetProcessTimes(IntPtr process, out long creationTime, out long exitTime, out long kernelTime, out long userTime);
+    private static partial bool QueryFullProcessImageName(IntPtr process, int flags, char* path, ref int length);
 
-    [DllImport("kernel32.dll")]
-    private static extern bool CloseHandle(IntPtr handle);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetProcessTimes(IntPtr process, out long creationTime, out long exitTime, out long kernelTime, out long userTime);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseHandle(IntPtr handle);
 }

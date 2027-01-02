@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace PewPewBoomBoom.App;
 
 /// <summary>Where windows are among all the others on the screen.</summary>
-public static class WindowPlacement
+public static partial class WindowPlacement
 {
     private const int Topmost = -1;
     private const int NotTopmost = -2;
@@ -63,30 +63,30 @@ public static class WindowPlacement
         _ = SetWindowPos(window, after, 0, 0, 0, 0, KeepSizeAndPositionWithoutActivating);
     }
 
-    [DllImport("user32.dll")]
-    private static extern nint GetForegroundWindow();
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern nint FindWindowExW(nint parent, nint after, string? className, string title);
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowExW(nint parent, nint after, string? className, string title);
 
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(nint window, out int process);
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint window, out int process);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsWindowVisible(nint window);
+    private static partial bool IsWindowVisible(nint window);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsIconic(nint window);
+    private static partial bool IsIconic(nint window);
 
-    [DllImport("user32.dll")]
-    private static extern int GetWindowLongW(nint window, int index);
+    [LibraryImport("user32.dll")]
+    private static partial int GetWindowLongW(nint window, int index);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
-    [DllImport("shell32.dll")]
-    private static extern int SHQueryUserNotificationState(out int state);
+    [LibraryImport("shell32.dll")]
+    private static partial int SHQueryUserNotificationState(out int state);
 }

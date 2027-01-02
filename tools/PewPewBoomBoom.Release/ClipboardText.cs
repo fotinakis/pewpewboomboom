@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace PewPewBoomBoom.Release;
 
 /// <summary>Reads text from the Windows clipboard.</summary>
-public static class ClipboardText
+public static partial class ClipboardText
 {
     private const uint UnicodeText = 13;
 
@@ -45,18 +45,21 @@ public static class ClipboardText
         }
     }
 
-    [DllImport("user32.dll")]
-    private static extern bool OpenClipboard(nint window);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool OpenClipboard(nint window);
 
-    [DllImport("user32.dll")]
-    private static extern bool CloseClipboard();
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseClipboard();
 
-    [DllImport("user32.dll")]
-    private static extern nint GetClipboardData(uint format);
+    [LibraryImport("user32.dll")]
+    private static partial nint GetClipboardData(uint format);
 
-    [DllImport("kernel32.dll")]
-    private static extern nint GlobalLock(nint memory);
+    [LibraryImport("kernel32.dll")]
+    private static partial nint GlobalLock(nint memory);
 
-    [DllImport("kernel32.dll")]
-    private static extern bool GlobalUnlock(nint memory);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GlobalUnlock(nint memory);
 }

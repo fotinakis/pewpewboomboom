@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace PewPewBoomBoom.Windows.Interop;
 
 /// <summary>Queries over the devices Windows knows. See devquery.h, devquerydef.h and devfiltr.h.</summary>
-internal static unsafe class DeviceQuery
+internal static unsafe partial class DeviceQuery
 {
     // DEV_OBJECT_TYPE
     public const int Devices = 3;
@@ -15,11 +15,11 @@ internal static unsafe class DeviceQuery
     public const int ByteType = 0x03;
     public const int GuidType = 0x0D;
 
-    [DllImport("cfgmgr32.dll", ExactSpelling = true)]
-    public static extern int DevGetObjects(int objectType, int flags, int propertyCount, PropertyId* properties, int filterCount, Filter* filters, out int count, out Device* devices);
+    [LibraryImport("cfgmgr32.dll")]
+    public static partial int DevGetObjects(int objectType, int flags, int propertyCount, PropertyId* properties, int filterCount, Filter* filters, out int count, out Device* devices);
 
-    [DllImport("cfgmgr32.dll", ExactSpelling = true)]
-    public static extern void DevFreeObjects(int count, Device* devices);
+    [LibraryImport("cfgmgr32.dll")]
+    public static partial void DevFreeObjects(int count, Device* devices);
 
     /// <summary>DEVPROPCOMPKEY</summary>
     [StructLayout(LayoutKind.Sequential)]

@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 namespace PewPewBoomBoom.SteelSeries;
 
 /// <summary>Finds a supported dongle among the USB HID devices.</summary>
-public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
+public sealed partial class HidHeadsetPortFinder : IHeadsetPortFinder
 {
     private const int VendorId = 0x1038;
 
@@ -249,38 +249,42 @@ public sealed class HidHeadsetPortFinder : IHeadsetPortFinder
         public ushort OutputReportLength;
     }
 
-    [DllImport("hid.dll")]
-    private static extern void HidD_GetHidGuid(out Guid hid);
+    [LibraryImport("hid.dll")]
+    private static partial void HidD_GetHidGuid(out Guid hid);
 
-    [DllImport("hid.dll")]
+    [LibraryImport("hid.dll")]
     [return: MarshalAs(UnmanagedType.U1)]
-    private static extern bool HidD_GetPreparsedData(SafeFileHandle device, out IntPtr data);
+    private static partial bool HidD_GetPreparsedData(SafeFileHandle device, out IntPtr data);
 
-    [DllImport("hid.dll")]
+    [LibraryImport("hid.dll")]
     [return: MarshalAs(UnmanagedType.U1)]
-    private static extern bool HidD_FreePreparsedData(IntPtr data);
+    private static partial bool HidD_FreePreparsedData(IntPtr data);
 
-    [DllImport("hid.dll")]
-    private static extern int HidP_GetCaps(IntPtr data, out Capabilities capabilities);
+    [LibraryImport("hid.dll")]
+    private static partial int HidP_GetCaps(IntPtr data, out Capabilities capabilities);
 
-    [DllImport("setupapi.dll", EntryPoint = "SetupDiGetClassDevsW", SetLastError = true)]
-    private static extern IntPtr SetupDiGetClassDevs(in Guid deviceClass, IntPtr enumerator, IntPtr window, int flags);
+    [LibraryImport("setupapi.dll", EntryPoint = "SetupDiGetClassDevsW", SetLastError = true)]
+    private static partial IntPtr SetupDiGetClassDevs(in Guid deviceClass, IntPtr enumerator, IntPtr window, int flags);
 
-    [DllImport("setupapi.dll")]
-    private static extern bool SetupDiEnumDeviceInterfaces(IntPtr set, IntPtr device, in Guid deviceClass, int index, ref InterfaceData data);
+    [LibraryImport("setupapi.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetupDiEnumDeviceInterfaces(IntPtr set, IntPtr device, in Guid deviceClass, int index, ref InterfaceData data);
 
-    [DllImport("setupapi.dll", EntryPoint = "SetupDiGetDeviceInterfaceDetailW")]
-    private static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr set, in InterfaceData data, IntPtr detail, int length, out int required, IntPtr device);
+    [LibraryImport("setupapi.dll", EntryPoint = "SetupDiGetDeviceInterfaceDetailW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetupDiGetDeviceInterfaceDetail(IntPtr set, in InterfaceData data, IntPtr detail, int length, out int required, IntPtr device);
 
-    [DllImport("setupapi.dll", EntryPoint = "SetupDiGetDeviceInterfaceDetailW")]
-    private static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr set, in InterfaceData data, IntPtr detail, int length, out int required, ref DeviceInfo device);
+    [LibraryImport("setupapi.dll", EntryPoint = "SetupDiGetDeviceInterfaceDetailW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetupDiGetDeviceInterfaceDetail(IntPtr set, in InterfaceData data, IntPtr detail, int length, out int required, ref DeviceInfo device);
 
-    [DllImport("setupapi.dll")]
-    private static extern bool SetupDiDestroyDeviceInfoList(IntPtr set);
+    [LibraryImport("setupapi.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetupDiDestroyDeviceInfoList(IntPtr set);
 
-    [DllImport("cfgmgr32.dll", EntryPoint = "CM_Get_DevNode_PropertyW")]
-    private static extern int CM_Get_DevNode_Property(uint instance, in DevicePropertyKey key, out uint type, out Guid value, ref int size, int flags);
+    [LibraryImport("cfgmgr32.dll", EntryPoint = "CM_Get_DevNode_PropertyW")]
+    private static partial int CM_Get_DevNode_Property(uint instance, in DevicePropertyKey key, out uint type, out Guid value, ref int size, int flags);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "CreateFileW", SetLastError = true)]
-    private static extern SafeFileHandle CreateFile(string path, uint access, int share, IntPtr security, int creation, int flags, IntPtr template);
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFile(string path, uint access, int share, IntPtr security, int creation, int flags, IntPtr template);
 }

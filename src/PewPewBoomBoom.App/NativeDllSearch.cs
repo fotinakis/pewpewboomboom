@@ -7,7 +7,7 @@ namespace PewPewBoomBoom.App;
 /// Restricts process-wide native DLL loading to System32 and the runtime's own directories, keeping the folder that
 /// holds the installer out of the search order.
 /// </summary>
-public static class NativeDllSearch
+public static partial class NativeDllSearch
 {
     private const uint LoadLibrarySearchUserDirs = 0x00000400;
     private const uint LoadLibrarySearchSystem32 = 0x00000800;
@@ -66,14 +66,14 @@ public static class NativeDllSearch
         }
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetDllDirectoryW(string path);
+    private static partial bool SetDllDirectoryW(string path);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetDefaultDllDirectories(uint flags);
+    private static partial bool SetDefaultDllDirectories(uint flags);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern nint AddDllDirectory(string directory);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial nint AddDllDirectory(string directory);
 }

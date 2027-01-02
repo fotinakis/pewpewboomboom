@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 namespace PewPewBoomBoom.Updates;
 
 /// <summary>The file calls that .NET doesn't offer.</summary>
-internal static class NativeFiles
+internal static partial class NativeFiles
 {
     private const uint GenericRead = 0x80000000;
     private const uint Delete = 0x00010000;
@@ -60,12 +60,14 @@ internal static class NativeFiles
         return new IOException($"{error.Message} ({path})", error);
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint creation, uint flags, nint template);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint creation, uint flags, nint template);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool CreateHardLinkW(string name, string existing, nint security);
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CreateHardLinkW(string name, string existing, nint security);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern unsafe bool SetFileInformationByHandle(SafeFileHandle file, int kind, byte* information, uint size);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool SetFileInformationByHandle(SafeFileHandle file, int kind, byte* information, uint size);
 }

@@ -6,7 +6,7 @@ using System.Windows.Media;
 namespace PewPewBoomBoom.App;
 
 /// <summary>Makes the title bar the same color as the window.</summary>
-public static class TitleBar
+public static partial class TitleBar
 {
     // From dwmapi.h.
     private const int UseDarkMode = 20;
@@ -25,6 +25,6 @@ public static class TitleBar
 
     public static int ToColorRef(Color color) => color.R | (color.G << 8) | (color.B << 16);
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 }
