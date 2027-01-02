@@ -22,6 +22,7 @@ public sealed class MixerHost : IDisposable
     private readonly Func<IAudioSystem> _createAudio;
     private readonly ISettingsStore _store;
     private readonly IReadOnlyList<IDeviceExtras> _extras;
+    private readonly IEqEngine? _eq;
     private readonly BlockingCollection<Action<MixerEngine>?> _work = [];
     private readonly Thread _thread;
     private int _wakePending;
@@ -30,11 +31,12 @@ public sealed class MixerHost : IDisposable
     private MixerView? _last;
 
     /// <param name="createAudio">Called on the mixer's thread, which then owns the result.</param>
-    public MixerHost(Func<IAudioSystem> createAudio, ISettingsStore store, IEnumerable<IDeviceExtras> extras)
+    public MixerHost(Func<IAudioSystem> createAudio, ISettingsStore store, IEnumerable<IDeviceExtras> extras, IEqEngine? eq = null)
     {
         _createAudio = createAudio;
         _store = store;
         _extras = [.. extras];
+        _eq = eq;
         _thread = new Thread(Run) { IsBackground = true, Name = "Mixer" };
     }
 
@@ -120,7 +122,7 @@ public sealed class MixerHost : IDisposable
             try
             {
                 using var audio = _createAudio();
-                var engine = new MixerEngine(audio, settings, _extras);
+                var engine = new MixerEngine(audio, settings, _extras, eq: _eq);
                 audio.Changed += WakeForAudio;
                 try
                 {

@@ -269,4 +269,43 @@ public class MixerEngineTests
         Stay();
         Assert.Equal(routing, _engine.Reconcile().Channels.Single(c => c.Id == ChannelId.Game).Apps.Single().NeedsRestart);
     }
+
+    [Fact]
+    public void Syncs_resolved_eq_and_app_channels_to_eq_engine()
+    {
+        var fakeEq = new FakeEqEngine();
+        var engine = new MixerEngine(_audio, new MixerSettings(), [_extras], _time, fakeEq);
+        _audio.AddApp(10, "overwatch.exe");
+        engine.Edit(s => SettingsEditor.SetEqEnabled(SettingsEditor.PinApp(s, "overwatch.exe", "Overwatch", ChannelId.Game), ChannelId.Game, true));
+
+        var view = engine.Reconcile();
+        Assert.Equal(EqSystemStatus.Ready, view.EqStatus);
+        Assert.NotNull(fakeEq.LastChannels);
+        Assert.False(fakeEq.LastChannels.ContainsKey(ChannelId.Mic));
+        Assert.Equal(EqPresets.OverwatchId, fakeEq.LastChannels[ChannelId.Game].PresetId);
+        Assert.True(fakeEq.LastChannels[ChannelId.Game].IsActive);
+        Assert.Equal(ChannelId.Game, fakeEq.LastAppChannels!["overwatch.exe"]);
+    }
+
+    private sealed class FakeEqEngine : IEqEngine
+    {
+        public EqSnapshot Status { get; } = new(EqSystemStatus.Ready, new Dictionary<ChannelId, bool> { [ChannelId.Game] = true });
+
+        public IReadOnlyDictionary<ChannelId, ResolvedChannelEq>? LastChannels { get; private set; }
+
+        public IReadOnlyDictionary<string, ChannelId>? LastAppChannels { get; private set; }
+
+        public void Sync(
+            IReadOnlyDictionary<ChannelId, ResolvedChannelEq> channels,
+            IReadOnlyDictionary<ChannelId, string?> targets,
+            IReadOnlyDictionary<string, ChannelId> appChannels)
+        {
+            LastChannels = channels;
+            LastAppChannels = appChannels;
+        }
+
+        public void Dispose()
+        {
+        }
+    }
 }

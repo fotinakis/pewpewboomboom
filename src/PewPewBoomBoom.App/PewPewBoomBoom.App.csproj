@@ -38,6 +38,11 @@
     <AssemblyMetadata Include="IsRelease" Value="$(IsRelease)" />
     <AssemblyMetadata Include="InstallPath" Value="$(InstallPath)" />
     <EmbeddedResource Include="$(ReleaseKeyFile)" LogicalName="release-key.pem" />
+    <EmbeddedResource Include="..\PewPewBoomBoom.Apo\target\release\pewpewboomboom_apo.dll"
+                      LogicalName="eq/PewPewBoomBoom.Apo.dll"
+                      WithCulture="false"
+                      Type="Non-Resx"
+                      Condition="Exists('..\PewPewBoomBoom.Apo\target\release\pewpewboomboom_apo.dll')" />
     <ProjectReference Include="..\PewPewBoomBoom.Core\PewPewBoomBoom.Core.csproj" />
     <ProjectReference Include="..\PewPewBoomBoom.Windows\PewPewBoomBoom.Windows.csproj" />
     <ProjectReference Include="..\PewPewBoomBoom.SteelSeries\PewPewBoomBoom.SteelSeries.csproj" />

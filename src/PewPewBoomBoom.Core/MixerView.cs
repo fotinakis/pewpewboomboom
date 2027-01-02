@@ -8,7 +8,8 @@ public sealed record MixerView(
     BalanceView? Balance,
     IReadOnlyList<BatteryView> Batteries,
     bool ShowAux,
-    bool RoutingAvailable);
+    bool RoutingAvailable,
+    EqSystemStatus EqStatus = EqSystemStatus.Disabled);
 
 public sealed record ChannelView(
     ChannelId Id,

@@ -67,7 +67,8 @@ public partial class App : Application
         var updates = CreateUpdates(e.Args, options, log);
         var headset = _coordinator.Own(new SteelSeriesExtras(new HidHeadsetPortFinder()));
         var bluetooth = _coordinator.Own(new BluetoothExtras(new WindowsBatterySource()));
-        var host = _coordinator.Own(new MixerHost(() => new WindowsAudioSystem(), new JsonSettingsStore(options.SettingsPath), [headset, bluetooth]));
+        var eq = _coordinator.Own(new WindowsEqEngine(onError: log.Write));
+        var host = _coordinator.Own(new MixerHost(() => new WindowsAudioSystem(), new JsonSettingsStore(options.SettingsPath), [headset, bluetooth], eq));
         var startup = StartupRegistration.ForThisApp(log.Write);
         if (_setup.IsInstalled)
         {

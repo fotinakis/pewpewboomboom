@@ -8,6 +8,7 @@ public sealed class MixerEngine
 {
     private readonly IAudioSystem _audio;
     private readonly IReadOnlyList<IDeviceExtras> _extras;
+    private readonly IEqEngine? _eq;
     private readonly IReadOnlySet<string> _companions;
     private readonly CorrectionLimiter _limiter;
     private readonly MicMuteFollower _micMute = new();
@@ -15,11 +16,12 @@ public sealed class MixerEngine
     private readonly DialGlide _glide;
     private Pass? _last;
 
-    public MixerEngine(IAudioSystem audio, MixerSettings settings, IEnumerable<IDeviceExtras>? extras = null, TimeProvider? time = null)
+    public MixerEngine(IAudioSystem audio, MixerSettings settings, IEnumerable<IDeviceExtras>? extras = null, TimeProvider? time = null, IEqEngine? eq = null)
     {
         _audio = audio;
         Settings = settings;
         _extras = [.. extras ?? []];
+        _eq = eq;
         _companions = _extras.SelectMany(e => e.CompanionProcesses).ToHashSet(StringComparer.OrdinalIgnoreCase);
         time ??= TimeProvider.System;
         _limiter = new CorrectionLimiter(time);
@@ -68,7 +70,26 @@ public sealed class MixerEngine
 
         // Without routing, no app can be moved and a restart wouldn't help.
         var stuck = snapshot.ProcessDevices is null ? new HashSet<string>() : _stuckApps.Update(apps, sorted, targets);
-        var view = MixerViewBuilder.Build(sorted, snapshot.Devices, available, targets, extras, apps, stuck, snapshot.ProcessDevices is not null);
+
+        var resolvedEq = Channels.All
+            .Where(id => id.SupportsEq())
+            .ToDictionary(
+                id => id,
+                id => EqResolver.Resolve(id, sorted[id].Eq, apps.Where(g => sorted.ChannelFor(g.Key) == id).SelectMany(g => g)));
+        var appChannels = apps.ToDictionary(g => g.Key, g => sorted.ChannelFor(g.Key), StringComparer.OrdinalIgnoreCase);
+        _eq?.Sync(resolvedEq, targets, appChannels);
+
+        var view = MixerViewBuilder.Build(
+            sorted,
+            snapshot.Devices,
+            available,
+            targets,
+            extras,
+            apps,
+            stuck,
+            snapshot.ProcessDevices is not null,
+            _eq?.Status.Status ?? EqSystemStatus.Disabled,
+            resolvedEq);
         _last = new Pass(Settings, sorted, extras, AfterLevels(managed, corrections.OfType<SetSessionLevel>()), targets, view);
         return view;
     }

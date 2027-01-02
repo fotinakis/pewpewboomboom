@@ -11,7 +11,9 @@ public static class MixerViewBuilder
         IReadOnlyCollection<DeviceExtraState> extras,
         ILookup<string, AudioSession> runningApps,
         IReadOnlySet<string> stuckApps,
-        bool routingAvailable)
+        bool routingAvailable,
+        EqSystemStatus eqStatus = EqSystemStatus.Disabled,
+        IReadOnlyDictionary<ChannelId, ResolvedChannelEq>? resolvedEq = null)
     {
         var names = new[] { DeviceFlow.Render, DeviceFlow.Capture }.ToDictionary(
             flow => flow,
@@ -26,14 +28,19 @@ public static class MixerViewBuilder
                 [.. settings[id].Devices.Select(d => new DeviceView(
                     d.Id, names[id.Flow()][d.Id], d.FullName, d.Enabled, availableIds.Contains(d.Id), d.Id == targets[id]))],
                 ChannelViewEditor.InOrder(apps[id]),
-                BuildEq(id, settings, runningApps)))],
+                BuildEq(id, settings, runningApps, resolvedEq)))],
             Balance(extras),
             Batteries(settings, devices, names, extras),
             settings.ShowAux,
-            routingAvailable);
+            routingAvailable,
+            eqStatus);
     }
 
-    private static ChannelEqView? BuildEq(ChannelId id, MixerSettings settings, ILookup<string, AudioSession> runningApps)
+    private static ChannelEqView? BuildEq(
+        ChannelId id,
+        MixerSettings settings,
+        ILookup<string, AudioSession> runningApps,
+        IReadOnlyDictionary<ChannelId, ResolvedChannelEq>? preResolved)
     {
         if (!id.SupportsEq())
         {
@@ -41,8 +48,9 @@ public static class MixerViewBuilder
         }
 
         var eq = settings[id].Eq;
-        var sessions = runningApps.Where(g => settings.ChannelFor(g.Key) == id).SelectMany(g => g);
-        var resolved = EqResolver.Resolve(id, eq, sessions);
+        var resolved = preResolved is not null && preResolved.TryGetValue(id, out var existing)
+            ? existing
+            : EqResolver.Resolve(id, eq, runningApps.Where(g => settings.ChannelFor(g.Key) == id).SelectMany(g => g));
         return new ChannelEqView(
             eq.Enabled,
             resolved.IsActive,

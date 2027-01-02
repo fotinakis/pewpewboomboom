@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using PewPewBoomBoom.Core.Updates;
 using PewPewBoomBoom.Updates;
+using PewPewBoomBoom.Windows;
 
 namespace PewPewBoomBoom.App.Setup;
 
@@ -101,6 +102,11 @@ public sealed class SetupProgram(AppIdentity identity, string program)
             using var folder = Folder();
             if (setup is not null && SingleInstance.Stop(identity.Id, TimeSpan.FromSeconds(15)))
             {
+                if (ApoInstaller.InspectStatus().IsComRegistered)
+                {
+                    _ = EqElevation.RunElevatedAsync(enable: false).GetAwaiter().GetResult();
+                }
+
                 new Uninstaller(folder, new AppRegistration(identity.Id, folder.App), new StartupRegistration(folder.App, identity.Id)).Run();
                 return true;
             }

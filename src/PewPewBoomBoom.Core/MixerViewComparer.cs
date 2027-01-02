@@ -14,6 +14,7 @@ public static class MixerViewComparer
             && a.Batteries.SequenceEqual(b.Batteries)
             && a.ShowAux == b.ShowAux
             && a.RoutingAvailable == b.RoutingAvailable
+            && a.EqStatus == b.EqStatus
             && a.Channels.Count == b.Channels.Count
             && a.Channels.Zip(b.Channels).All(p => Same(p.First, p.Second));
     }
