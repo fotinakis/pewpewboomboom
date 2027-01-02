@@ -14,7 +14,7 @@ Sane fallbacks when you disconnect your headphones. Meant for gamers who just wa
 
 ## Install
 
-1. [Download PewPewBoomBoom-Setup.exe](https://github.com/fotinakis/pewpewboomboom/releases/latest/download/PewPewBoomBoom-Setup.exe) and open it.
+1. Download PewPewBoomBoom-Setup.exe from the [releases page](https://github.com/fotinakis/pewpewboomboom/releases) and open it.
 2. If Windows says it protected your PC, click **More info**, then **Run anyway**. The app isn't signed for Windows.
 3. Click **Install**.
 
