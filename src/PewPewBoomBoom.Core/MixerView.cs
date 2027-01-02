@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace PewPewBoomBoom.Core;
 
 /// <summary>An immutable picture of the mixer for the screen.</summary>
@@ -13,7 +15,21 @@ public sealed record ChannelView(
     double Volume,
     bool IsMuted,
     IReadOnlyList<DeviceView> Devices,
-    IReadOnlyList<AppView> Apps);
+    IReadOnlyList<AppView> Apps,
+    ChannelEqView? Eq = null);
+
+public sealed record ChannelEqView(
+    bool IsEnabled,
+    bool IsActive,
+    string PresetId,
+    string PresetName,
+    bool AutoSwitchGames,
+    string? AutoMatchedGameKey,
+    string? AutoMatchedGameName,
+    EqTilt Tilt,
+    ImmutableArray<EqBand> BaseBands,
+    ImmutableArray<EqBand> EffectiveBands,
+    double PreampDb);
 
 /// <param name="IsEnabled">The channel may use it. Otherwise it is only on offer.</param>
 /// <param name="IsAvailable">Connected and switched on.</param>

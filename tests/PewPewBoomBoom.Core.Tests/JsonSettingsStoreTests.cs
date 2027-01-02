@@ -147,6 +147,45 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.Contains("\"levelsInitialized\": true", saved, StringComparison.Ordinal);
         Assert.Contains("\"discord.exe\"", saved, StringComparison.Ordinal);
         Assert.DoesNotContain("\"hidden\"", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"eq\"", saved, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Eq_settings_round_trip_and_mic_eq_is_ignored()
+    {
+        var settings = new MixerSettings();
+        settings = SettingsEditor.SetEqPreset(settings, ChannelId.Game, EqPresets.OverwatchId);
+        settings = SettingsEditor.SetEqPreset(settings, ChannelId.Game, EqPresets.BattlefieldId, forGameAppKey: "bf6.exe");
+        settings = SettingsEditor.SetEqTilt(settings, ChannelId.Game, new EqTilt(-1.5, 2.0, -0.5));
+        settings = SettingsEditor.SetEqAutoSwitchGames(settings, false);
+        settings = SettingsEditor.SetEqBands(settings, ChannelId.Aux, [new EqBand(EqFilterType.Peaking, 1200, 3.0, 1.5)]);
+
+        var store = new JsonSettingsStore(File);
+        store.Save(settings);
+        var loaded = store.Load();
+
+        Assert.True(loaded[ChannelId.Game].Eq.Enabled);
+        Assert.Equal(EqPresets.OverwatchId, loaded[ChannelId.Game].Eq.PresetId);
+        Assert.False(loaded[ChannelId.Game].Eq.AutoSwitchGames);
+        Assert.Equal(new EqTilt(-1.5, 2.0, -0.5), loaded[ChannelId.Game].Eq.Tilt);
+        Assert.Equal(EqPresets.BattlefieldId, loaded[ChannelId.Game].Eq.GamePresets["bf6.exe"]);
+        Assert.Equal(EqPresets.CustomId, loaded[ChannelId.Aux].Eq.PresetId);
+        Assert.Equal([new EqBand(EqFilterType.Peaking, 1200, 3.0, 1.5)], loaded[ChannelId.Aux].Eq.CustomBands.AsEnumerable());
+        Assert.Equal(ChannelEqSettings.Off, loaded[ChannelId.Mic].Eq);
+
+        var raw = System.IO.File.ReadAllText(File);
+        Assert.DoesNotContain("\"eq\": null", raw, StringComparison.Ordinal);
+
+        System.IO.File.WriteAllText(File, """
+            {"channels":{
+              "mic":{"eq":{"enabled":true,"presetId":"overwatch"}},
+              "game":{"eq":{"enabled":true,"presetId":"custom","tilt":{"bassDb":99,"clarityDb":-99},"customBands":[{"type":99,"frequencyHz":5,"gainDb":40,"q":0.01}],"gamePresets":{"":"","bf6.exe":"battlefield"}}}}}
+            """);
+        var repaired = store.Load();
+        Assert.Equal(ChannelEqSettings.Off, repaired[ChannelId.Mic].Eq);
+        Assert.Equal(new EqTilt(EqTilt.MaxDb, EqTilt.MinDb, 0), repaired[ChannelId.Game].Eq.Tilt);
+        Assert.Equal(new EqBand(EqFilterType.Peaking, EqBand.MinFrequencyHz, EqBand.MaxGainDb, EqBand.MinQ), Assert.Single(repaired[ChannelId.Game].Eq.CustomBands));
+        Assert.Equal(EqPresets.BattlefieldId, Assert.Single(repaired[ChannelId.Game].Eq.GamePresets).Value);
     }
 
     public void Dispose()

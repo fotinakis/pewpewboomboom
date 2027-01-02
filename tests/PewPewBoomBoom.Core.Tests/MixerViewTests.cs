@@ -109,5 +109,25 @@ public class MixerViewTests
         Assert.False(MixerViewComparer.Same(View(settings), View(SettingsEditor.MoveDevice(settings, ChannelId.Game, "h", null))));
         Assert.False(MixerViewComparer.Same(View(settings), View(settings) with { RoutingAvailable = false }));
         Assert.False(MixerViewComparer.Same(View(settings), View(settings) with { Batteries = [new BatteryView("h", 50)] }));
+        Assert.False(MixerViewComparer.Same(View(settings), View(SettingsEditor.SetEqPreset(settings, ChannelId.Game, EqPresets.OverwatchId))));
+        var withEq = SettingsEditor.SetEqPreset(settings, ChannelId.Game, EqPresets.OverwatchId);
+        Assert.True(MixerViewComparer.Same(View(withEq), View(withEq)));
+        Assert.False(MixerViewComparer.Same(View(withEq), View(SettingsEditor.SetEqTilt(withEq, ChannelId.Game, new EqTilt(1.0)))));
+    }
+
+    [Fact]
+    public void Render_channels_expose_resolved_eq_and_mic_eq_is_null()
+    {
+        var settings = SettingsEditor.PinApp(new MixerSettings(), "overwatch.exe", "Overwatch", ChannelId.Game);
+        settings = SettingsEditor.SetEqEnabled(settings, ChannelId.Game, true);
+        var view = View(settings, sessions: [Build.Session(1, "overwatch.exe", "s")]);
+
+        Assert.Null(Channel(view, ChannelId.Mic).Eq);
+        var gameEq = Channel(view, ChannelId.Game).Eq;
+        Assert.NotNull(gameEq);
+        Assert.True(gameEq.IsEnabled);
+        Assert.True(gameEq.IsActive);
+        Assert.Equal(EqPresets.OverwatchId, gameEq.PresetId);
+        Assert.Equal("overwatch.exe", gameEq.AutoMatchedGameKey);
     }
 }

@@ -25,11 +25,36 @@ public static class MixerViewBuilder
                 settings[id].Muted,
                 [.. settings[id].Devices.Select(d => new DeviceView(
                     d.Id, names[id.Flow()][d.Id], d.FullName, d.Enabled, availableIds.Contains(d.Id), d.Id == targets[id]))],
-                ChannelViewEditor.InOrder(apps[id])))],
+                ChannelViewEditor.InOrder(apps[id]),
+                BuildEq(id, settings, runningApps)))],
             Balance(extras),
             Batteries(settings, devices, names, extras),
             settings.ShowAux,
             routingAvailable);
+    }
+
+    private static ChannelEqView? BuildEq(ChannelId id, MixerSettings settings, ILookup<string, AudioSession> runningApps)
+    {
+        if (!id.SupportsEq())
+        {
+            return null;
+        }
+
+        var eq = settings[id].Eq;
+        var sessions = runningApps.Where(g => settings.ChannelFor(g.Key) == id).SelectMany(g => g);
+        var resolved = EqResolver.Resolve(id, eq, sessions);
+        return new ChannelEqView(
+            eq.Enabled,
+            resolved.IsActive,
+            resolved.PresetId,
+            resolved.PresetName,
+            eq.AutoSwitchGames,
+            resolved.AutoMatchedGameKey,
+            resolved.AutoMatchedGameName,
+            eq.Tilt,
+            resolved.BaseBands,
+            resolved.EffectiveBands,
+            resolved.PreampDb);
     }
 
     /// <summary>Running apps, and pinned ones that aren't running. Master lists only what is running.</summary>

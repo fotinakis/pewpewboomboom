@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace PewPewBoomBoom.Core;
 
 /// <summary>What the user can change. Each method returns new settings, or the same ones when nothing changed.</summary>
@@ -24,4 +26,95 @@ public static class SettingsEditor
         channel.AcceptsPins() ? settings with { Pins = settings.Pins.SetItem(appKey, new PinnedApp(appName, channel)) } : settings;
 
     public static MixerSettings SetShowAux(MixerSettings settings, bool show) => settings with { ShowAux = show };
+
+    public static MixerSettings SetEqEnabled(MixerSettings settings, ChannelId channel, bool enabled) =>
+        channel.SupportsEq()
+            ? settings.With(channel, c => c.Eq.Enabled == enabled ? c : c with { Eq = c.Eq with { Enabled = enabled } })
+            : settings;
+
+    /// <summary>
+    /// Selects a static EQ preset for a render channel. When <paramref name="forGameAppKey"/> is supplied on
+    /// <see cref="ChannelId.Game"/>, it records a per-game override instead of changing the default preset.
+    /// </summary>
+    public static MixerSettings SetEqPreset(MixerSettings settings, ChannelId channel, string presetId, string? forGameAppKey = null)
+    {
+        if (!channel.SupportsEq())
+        {
+            return settings;
+        }
+
+        var isOff = string.Equals(presetId, EqPresets.OffId, StringComparison.OrdinalIgnoreCase);
+        return settings.With(channel, c =>
+        {
+            var nextEnabled = isOff ? c.Eq.Enabled : true;
+            if (channel == ChannelId.Game && !string.IsNullOrWhiteSpace(forGameAppKey))
+            {
+                var nextOverrides = c.Eq.GamePresets.SetItem(forGameAppKey, presetId);
+                return c with { Eq = c.Eq with { Enabled = nextEnabled, GamePresets = nextOverrides } };
+            }
+
+            return c with { Eq = c.Eq with { Enabled = nextEnabled, PresetId = presetId } };
+        });
+    }
+
+    public static MixerSettings SetEqTilt(MixerSettings settings, ChannelId channel, EqTilt tilt)
+    {
+        if (!channel.SupportsEq())
+        {
+            return settings;
+        }
+
+        var clamped = tilt.Clamp();
+        return settings.With(channel, c =>
+        {
+            var nextEnabled = !clamped.IsNeutral || c.Eq.Enabled;
+            return c.Eq.Tilt == clamped && c.Eq.Enabled == nextEnabled
+                ? c
+                : c with { Eq = c.Eq with { Enabled = nextEnabled, Tilt = clamped } };
+        });
+    }
+
+    public static MixerSettings SetEqBands(MixerSettings settings, ChannelId channel, ImmutableArray<EqBand> bands)
+    {
+        if (!channel.SupportsEq())
+        {
+            return settings;
+        }
+
+        var clamped = bands.IsDefaultOrEmpty
+            ? []
+            : bands.Select(b => b.Clamp()).ToImmutableArray();
+        return settings.With(channel, c => c with
+        {
+            Eq = c.Eq with
+            {
+                Enabled = true,
+                PresetId = EqPresets.CustomId,
+                CustomBands = clamped,
+            },
+        });
+    }
+
+    public static MixerSettings SetEqAutoSwitchGames(MixerSettings settings, bool enabled) =>
+        settings.With(ChannelId.Game, c =>
+            c.Eq.AutoSwitchGames == enabled ? c : c with { Eq = c.Eq with { AutoSwitchGames = enabled } });
+
+    public static MixerSettings ResetChannelEq(MixerSettings settings, ChannelId channel) =>
+        channel.SupportsEq()
+            ? settings.With(channel, c =>
+            {
+                var nextPreset = string.Equals(c.Eq.PresetId, EqPresets.CustomId, StringComparison.OrdinalIgnoreCase)
+                    ? EqPresets.OffId
+                    : c.Eq.PresetId;
+                return c with
+                {
+                    Eq = c.Eq with
+                    {
+                        PresetId = nextPreset,
+                        Tilt = EqTilt.Neutral,
+                        CustomBands = [],
+                    },
+                };
+            })
+            : settings;
 }

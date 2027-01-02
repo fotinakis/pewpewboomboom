@@ -57,4 +57,41 @@ public class SettingsEditorTests
     [Fact]
     public void Unknown_device_changes_nothing() =>
         Assert.Same(Start, SettingsEditor.SetDeviceEnabled(Start, ChannelId.Game, "missing", false));
+
+    [Fact]
+    public void Eq_edits_apply_to_render_channels_and_ignore_mic()
+    {
+        var withPreset = SettingsEditor.SetEqPreset(Start, ChannelId.Game, EqPresets.OverwatchId);
+        Assert.True(withPreset[ChannelId.Game].Eq.Enabled);
+        Assert.Equal(EqPresets.OverwatchId, withPreset[ChannelId.Game].Eq.PresetId);
+
+        var withOverride = SettingsEditor.SetEqPreset(withPreset, ChannelId.Game, EqPresets.BattlefieldId, forGameAppKey: "bf6.exe");
+        Assert.Equal(EqPresets.OverwatchId, withOverride[ChannelId.Game].Eq.PresetId);
+        Assert.Equal(EqPresets.BattlefieldId, withOverride[ChannelId.Game].Eq.GamePresets["bf6.exe"]);
+
+        var withOff = SettingsEditor.SetEqPreset(withOverride, ChannelId.Game, EqPresets.OffId);
+        Assert.True(withOff[ChannelId.Game].Eq.Enabled);
+        Assert.Equal(EqPresets.OffId, withOff[ChannelId.Game].Eq.PresetId);
+
+        var withTilt = SettingsEditor.SetEqTilt(Start, ChannelId.Chat, new EqTilt(10, -2, 0));
+        Assert.True(withTilt[ChannelId.Chat].Eq.Enabled);
+        Assert.Equal(new EqTilt(EqTilt.MaxDb, -2, 0), withTilt[ChannelId.Chat].Eq.Tilt);
+
+        var withBands = SettingsEditor.SetEqBands(Start, ChannelId.Aux, [new EqBand(EqFilterType.Peaking, 500, 20, 0.1)]);
+        Assert.True(withBands[ChannelId.Aux].Eq.Enabled);
+        Assert.Equal(EqPresets.CustomId, withBands[ChannelId.Aux].Eq.PresetId);
+        Assert.Equal(new EqBand(EqFilterType.Peaking, 500, EqBand.MaxGainDb, EqBand.MinQ), Assert.Single(withBands[ChannelId.Aux].Eq.CustomBands));
+
+        var reset = SettingsEditor.ResetChannelEq(SettingsEditor.SetEqTilt(withBands, ChannelId.Aux, new EqTilt(1, 0, 0)), ChannelId.Aux);
+        Assert.Equal(EqPresets.OffId, reset[ChannelId.Aux].Eq.PresetId);
+        Assert.True(reset[ChannelId.Aux].Eq.Tilt.IsNeutral);
+        Assert.True(reset[ChannelId.Aux].Eq.CustomBands.IsDefaultOrEmpty);
+
+        Assert.Same(Start, SettingsEditor.SetEqEnabled(Start, ChannelId.Mic, true));
+        Assert.Same(Start, SettingsEditor.SetEqPreset(Start, ChannelId.Mic, EqPresets.OverwatchId));
+        Assert.Same(Start, SettingsEditor.SetEqTilt(Start, ChannelId.Mic, new EqTilt(1, 0, 0)));
+        Assert.Same(Start, SettingsEditor.SetEqBands(Start, ChannelId.Mic, []));
+        Assert.Same(Start, SettingsEditor.ResetChannelEq(Start, ChannelId.Mic));
+        Assert.False(SettingsEditor.SetEqAutoSwitchGames(Start, false)[ChannelId.Game].Eq.AutoSwitchGames);
+    }
 }

@@ -23,5 +23,26 @@ public static class MixerViewComparer
         && a.Volume.Equals(b.Volume)
         && a.IsMuted == b.IsMuted
         && a.Devices.SequenceEqual(b.Devices)
-        && a.Apps.SequenceEqual(b.Apps);
+        && a.Apps.SequenceEqual(b.Apps)
+        && Same(a.Eq, b.Eq);
+
+    private static bool Same(ChannelEqView? a, ChannelEqView? b)
+    {
+        if (a is null || b is null)
+        {
+            return ReferenceEquals(a, b);
+        }
+
+        return a.IsEnabled == b.IsEnabled
+            && a.IsActive == b.IsActive
+            && a.PresetId == b.PresetId
+            && a.PresetName == b.PresetName
+            && a.AutoSwitchGames == b.AutoSwitchGames
+            && a.AutoMatchedGameKey == b.AutoMatchedGameKey
+            && a.AutoMatchedGameName == b.AutoMatchedGameName
+            && a.Tilt == b.Tilt
+            && a.PreampDb.Equals(b.PreampDb)
+            && a.BaseBands.SequenceEqual(b.BaseBands)
+            && a.EffectiveBands.SequenceEqual(b.EffectiveBands);
+    }
 }

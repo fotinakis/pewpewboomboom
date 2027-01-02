@@ -19,6 +19,8 @@ public static class Channels
 
     /// <summary>Apps can be pinned here. A pin to Master keeps an app there that would otherwise be sorted elsewhere.</summary>
     public static bool AcceptsPins(this ChannelId id) => id.Flow() == DeviceFlow.Render;
+
+    public static bool SupportsEq(this ChannelId id) => id.Flow() == DeviceFlow.Render;
 }
 
 /// <summary>A device's place in one channel's order.</summary>
@@ -33,6 +35,9 @@ public sealed record ChannelSettings
 
     /// <summary>Most preferred first.</summary>
     public ImmutableList<DeviceEntry> Devices { get; init; } = [];
+
+    /// <summary>Render channels only. Always ignored for <see cref="ChannelId.Mic"/>.</summary>
+    public ChannelEqSettings Eq { get; init; } = ChannelEqSettings.Off;
 }
 
 public sealed record PinnedApp(string Name, ChannelId Channel);
