@@ -18,9 +18,6 @@ namespace PewPewBoomBoom.App;
 [SuppressMessage("Design", "CA1001", Justification = "WPF ends the app through OnExit, which disposes everything.")]
 public partial class App : Application
 {
-    /// <summary>How long a new version must run without a problem before the one from before is removed.</summary>
-    private static readonly TimeSpan ProofTime = TimeSpan.FromSeconds(10);
-
     private readonly CancellationTokenSource _closing = new();
     private readonly SetupProgram _setup = SetupProgram.ForThisApp();
     private SingleInstance? _instance;
@@ -151,7 +148,7 @@ public partial class App : Application
             _isConfirmed = true;
             if (_setup.IsInstalled)
             {
-                await Task.Delay(ProofTime, _closing.Token);
+                await Task.Delay(SetupRunner.ProofTime, _closing.Token);
                 if (!_isBroken)
                 {
                     await Task.Run(_setup.DropPrevious);

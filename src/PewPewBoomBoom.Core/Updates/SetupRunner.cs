@@ -60,6 +60,12 @@ public enum SetupResult
 /// <param name="failedArgument">Tells the old version that it is back because of a failed update.</param>
 public sealed class SetupRunner(IInstallFolder folder, ISetupHost host, Version version, string failedArgument, Action<Exception> failed)
 {
+    /// <summary>
+    /// How long a newly installed version must run without an unhandled error before the previous copy is removed.
+    /// Setup confirms startup first, and the new version deletes the previous copy after this window.
+    /// </summary>
+    public static readonly TimeSpan ProofTime = TimeSpan.FromSeconds(10);
+
     /// <summary>Installs because the user asked for it. The same version may be installed again, to repair it.</summary>
     public SetupResult Install(IReadOnlyList<string> arguments) => Run(() =>
     {
