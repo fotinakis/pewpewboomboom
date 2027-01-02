@@ -1,6 +1,6 @@
 # PewPewBoomBoom
 
-A no-frills, no-advertising, no-junk sound mixer for Windows.
+A no-frills, zero-junk, zero-dependency sound mixer for Windows.
 
 Sane fallbacks when you disconnect your headphones. Meant for gamers who just want it to work.
 
